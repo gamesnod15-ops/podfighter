@@ -101,6 +101,7 @@ flutter:
     - assets/images/avatars/
     - assets/images/daily-chain/
     - assets/images/chests/
+    - assets/images/quests/
     - assets/images/level-assets/enemies/
     - assets/images/level-assets/
     - assets/images/level-assets/bosses/boss-level-1/
