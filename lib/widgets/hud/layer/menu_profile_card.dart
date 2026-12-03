@@ -218,6 +218,8 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
       Positioned(left: l, top: t, width: w, height: h, child: child);
 
   double _tabsTop = 313;
+  double _tileAspect = 184 / 163;
+  double _helmet = 128;
 
   Widget _profileTab({
     required double left,
@@ -319,19 +321,32 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
     // One vertical flow with equal gaps between blocks; every block shares
     // the same left/right edges (_l .. _l + _cw).
     final rows = (_avatarOptions.length / 3).ceil().clamp(1, 3);
-    const tileH = (_cw - 30 - 22 - 2 * 22) / 3 * 163 / 184;
-    final poolH = 72.0 + 28 + rows * tileH + (rows - 1) * 20 + 26;
+    const tileW = (_cw - 30 - 22 - 2 * 22) / 3;
+    const minTileH = tileW * 163 / 184;
+    const poolChrome = 72.0 + 28 + 26;
+    final minPoolH = poolChrome + rows * minTileH + (rows - 1) * 20;
     const blocks = 88.0 + 84 + 84 + 256 + 134 + 94; // + pool
-    const platformH = 250.0;
-    final free = canvasH - 28 - blocks - poolH - platformH;
-    final gap = math.max(18.0, free / 6.6);
+    const platformH = 190.0;
+    const gap = 26.0;
+    // Gaps stay small; all spare height goes into the panels themselves.
+    final spare = math.max(
+      0.0,
+      canvasH - 28 - blocks - minPoolH - platformH - gap * 5.2 - 8,
+    );
+    final cardH = 256 + spare * 0.3;
+    final cardIn = (cardH - 256) / 2; // keeps the card content centred
+    final poolH = minPoolH + spare * 0.7;
+    final tileH = (poolH - poolChrome - (rows - 1) * 20) / rows;
+    _tileAspect = tileW / tileH;
+    _helmet = math.min(tileH * 0.58, 175.0);
     const hdrTop = 28.0;
-    final descTop = hdrTop + 88 + gap * 0.6;
-    final tabsTop = descTop + 84 + gap * 0.6;
-    final cardTop = tabsTop + 84 + gap;
-    final nameTop = cardTop + 256 + gap;
+    const descTop = hdrTop + 88 + gap * 0.6;
+    const tabsTop = descTop + 84 + gap * 0.6;
+    const cardTop0 = tabsTop + 84 + gap;
+    final cardTop = cardTop0 + cardIn;
+    final nameTop = cardTop0 + cardH + gap;
     final poolTop = nameTop + 134 + gap;
-    final saveTop = poolTop + poolH + gap * 1.4;
+    final saveTop = poolTop + poolH + gap;
     _tabsTop = tabsTop;
 
     return Scaffold(
@@ -376,8 +391,8 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                     Positioned(
                       left: 160,
                       width: 620,
-                      bottom: -40,
-                      height: platformH + 40,
+                      bottom: -30,
+                      height: platformH + 30,
                       child: IgnorePointer(
                         child: Image.asset(
                           'assets/images/hangar/platform.png',
@@ -485,9 +500,9 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                     // Profile card
                     _box(
                       _l,
-                      cardTop,
+                      cardTop0,
                       _cw,
-                      256,
+                      cardH,
                       Container(
                         decoration: _glassBox(
                           radius: 30,
@@ -723,11 +738,11 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                                 ),
                                 itemCount: _avatarOptions.length,
                                 gridDelegate:
-                                    const SliverGridDelegateWithFixedCrossAxisCount(
+                                    SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: 3,
                                       crossAxisSpacing: 22,
                                       mainAxisSpacing: 20,
-                                      childAspectRatio: 184 / 163,
+                                      childAspectRatio: _tileAspect,
                                     ),
                                 itemBuilder: (context, index) {
                                   final option = _avatarOptions[index];
@@ -780,11 +795,12 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                                                   : const [],
                                             ),
                                             child: Column(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
                                               children: [
-                                                const SizedBox(height: 22),
                                                 SizedBox(
-                                                  width: 128,
-                                                  height: 128,
+                                                  width: _helmet,
+                                                  height: _helmet,
                                                   child: Image.asset(
                                                     PilotAvatars.helmetFor(
                                                       option.id,
