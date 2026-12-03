@@ -352,8 +352,8 @@ class _HangarViewState extends State<HangarView>
         border: Border.all(color: const Color(0xFF39B8FF), width: 4),
         boxShadow: const [BoxShadow(color: Color(0x6639B8FF), blurRadius: 14)],
       ),
-      padding: const EdgeInsets.all(16),
-      child: Image.asset(asset, fit: BoxFit.contain),
+      padding: const EdgeInsets.all(5),
+      child: ClipOval(child: Image.asset(asset, fit: BoxFit.cover)),
     );
   }
 

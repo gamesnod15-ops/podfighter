@@ -1,3 +1,4 @@
+import 'package:pod_fighter/models/pilot_avatars.dart';
 import 'package:pod_fighter/l10n/app_localizations.dart';
 import 'package:pod_fighter/widgets/skin_widget/shield_widget.dart';
 import 'package:flutter/material.dart';
@@ -424,7 +425,7 @@ class _MenuScreenState extends State<MenuScreen>
                 levelProgress: profile?.levelProgress ?? 0,
                 avatarAsset: (profile == null || profile.usesDefaultAvatar)
                     ? null
-                    : profile.avatarAssetPath,
+                    : PilotAvatars.helmetFor(profile.avatarSkinId),
                 coins: coinSystem.totalCoins.floor(),
                 lives: _lives,
                 maxLives: StorageService.livesMax,
