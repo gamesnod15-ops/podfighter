@@ -69,16 +69,6 @@ extension _GameScreenBossExt on _GameScreenState {
       if (o.yPosition > -0.1 && o.yPosition < 1.0) {
         _explodeObject(o, scale: 0.9);
       }
-      try {
-        spawnShatterOverlay(
-          context,
-          position: Offset(
-            MediaQuery.of(context).size.width * o.xPosition,
-            MediaQuery.of(context).size.height * o.yPosition,
-          ),
-          count: 10,
-        );
-      } catch (_) {}
     }
     _setState_(() {
       _fallingObjects.clear();

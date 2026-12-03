@@ -54,7 +54,9 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             ((objW / 2.0) + 20.0) /
             screenW; // yarı genişlikler toplamı (pod gövdesi ~40px → yarısı 20)
 
-        if (object.yPosition > 0.78 &&
+        if (!_podDead &&
+            !_endSequenceStarted &&
+            object.yPosition > 0.78 &&
             (objCenterX - podCenterX).abs() < xThreshold) {
           if (isDanger) {
             // Kalkan varsa tüket ve nesneyi sıfırla (oyunu bitirme)
@@ -64,42 +66,28 @@ extension _GameScreenGameLoopExt on _GameScreenState {
               if (_cards.levelOf(CardId.shieldRegen) >= 5) {
                 _shieldController!.grant();
               }
+              // Nesne kalkana çarptığı yerde patlar, sonra sıfırlanır.
+              _explodeObject(object, scale: 1.1);
+              _vfx.explosion(
+                _podCenter().translate(0, -30),
+                scale: 0.7,
+                tint: const Color(0xFF7FD4FF),
+              );
               object.yPosition = -0.2;
               object.xPosition = _safeRandomX(random);
               object.rotationSpeed =
                   (0.01 + random.nextDouble() * 0.04) *
                   (random.nextBool() ? 1 : -1);
-              try {
-                final media = MediaQuery.of(context).size;
-                final fx = media.width * object.xPosition;
-                final fy = media.height * object.yPosition;
-                spawnShatterOverlay(
-                  context,
-                  position: Offset(fx, fy),
-                  count: 20,
-                );
-              } catch (_) {}
-              _vfx.explosion(_podNozzle().translate(0, -30), scale: 0.9,
-                  tint: const Color(0xFF7FD4FF));
               _triggerPodHitFlash();
               _shakeScreen(4.0);
               continue;
             }
-            // Kalkan yoksa oyunu bitir
-            _explodeObject(object, scale: 1.6);
-            _shakeScreen(10.0);
-            try {
-              final media = MediaQuery.of(context).size;
-              final fx = media.width * object.xPosition;
-              final fy = media.height * object.yPosition;
-              try {
-                spawnShatterOverlay(
-                  context,
-                  position: Offset(fx, fy),
-                  count: 20,
-                );
-              } catch (_) {}
-            } catch (_) {}
+            // Kalkan yoksa oyunu bitir: nesne ve gemi patlar
+            _explodeObject(object, scale: 1.2);
+            // Patlayan nesneyi sahneden kaldır (bir daha çizilmesin/çarpmasın)
+            object.yPosition = 3.0;
+            object.fallSpeed = 0;
+            _destroyShip();
             AudioService().playSound('fail');
             endNow = true;
             // Freeze the reach meter immediately
@@ -327,17 +315,6 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             if (_cards.droneShootsAt) {
               obj.hitPoints -= 1;
               if (obj.hitPoints <= 0) {
-                try {
-                  spawnShatterOverlay(
-                    context,
-                    position: Offset(
-                      dScreenW * obj.xPosition,
-                      dScreenH * obj.yPosition,
-                    ),
-                    count: 10,
-                  );
-                } catch (_) {}
-
                 _explodeObject(obj);
                 _shakeScreen(2.0);
 
@@ -507,17 +484,6 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             } catch (_) {}
             if (obj.hitPoints <= 0) {
               // Rock fully destroyed!
-              try {
-                final media = MediaQuery.of(context).size;
-                spawnShatterOverlay(
-                  context,
-                  position: Offset(
-                    media.width * obj.xPosition,
-                    media.height * obj.yPosition,
-                  ),
-                  count: 14,
-                );
-              } catch (_) {}
               AudioService().playSound('achievement');
               _explodeObject(obj);
               _shakeScreen(3.0);
@@ -655,14 +621,6 @@ extension _GameScreenGameLoopExt on _GameScreenState {
                 _explodeObject(obj, scale: 0.8);
                 try {
                   final media = MediaQuery.of(context).size;
-                  spawnShatterOverlay(
-                    context,
-                    position: Offset(
-                      media.width * obj.xPosition,
-                      media.height * obj.yPosition,
-                    ),
-                    count: 14,
-                  );
                   // Roket hasarını göster
                   _showFloatingText(
                     media.width * obj.xPosition,
@@ -793,19 +751,11 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             podNormalizedRadius: 32.0 / screenW,
           );
           if (hits.isNotEmpty && !endNow) {
-            _shakeScreen(10.0);
             for (final h in hits) {
               h.takeDamage(h.config.hp); // ani ölüm
-              _spawnRockExplosion(h.x, h.y, scale: 1.5);
-              spawnShatterOverlay(
-                context,
-                position: Offset(
-                  screenW * h.x,
-                  MediaQuery.of(context).size.height * h.y,
-                ),
-                count: 10,
-              );
+              _spawnRockExplosion(h.x, h.y, scale: 1.2);
             }
+            _destroyShip();
             AudioService().playSound('fail');
             endNow = true;
           }
@@ -854,12 +804,17 @@ extension _GameScreenGameLoopExt on _GameScreenState {
                   eb.y < 0.96,
             );
             if (hit && !endNow) {
-              _spawnRockExplosion(_podPositionX, 0.88);
               if (_shieldController != null && _shieldController!.consume()) {
                 LivesDataService.consumeShieldToday();
                 _enemyFormation!.enemyBullets.clear();
+                _vfx.explosion(
+                  _podCenter().translate(0, -30),
+                  scale: 0.7,
+                  tint: const Color(0xFF7FD4FF),
+                );
                 _triggerPodHitFlash();
               } else {
+                _destroyShip();
                 AudioService().playSound('fail');
                 endNow = true;
               }
@@ -882,7 +837,13 @@ extension _GameScreenGameLoopExt on _GameScreenState {
         _bossPhase == BossPhase.entering ||
         _bossPhase == BossPhase.dialogue ||
         _bossPhase == BossPhase.fightEntry;
-    if (_weaponLevel < 1 || _isEnding || _preRun || bossDialoguePause || _podDead) return;
+    if (_weaponLevel < 1 ||
+        _isEnding ||
+        _preRun ||
+        bossDialoguePause ||
+        _podDead) {
+      return;
+    }
 
     _bulletFrameCount++;
     if (_bulletFrameCount - _lastFireFrame < 20) return;
@@ -900,7 +861,9 @@ extension _GameScreenGameLoopExt on _GameScreenState {
     _setState_(() {
       _bullets.add(
         Bullet(
-          xPosition: _lastFiredLeft ? _podPositionX - 0.03 : _podPositionX + 0.03,
+          xPosition: _lastFiredLeft
+              ? _podPositionX - 0.03
+              : _podPositionX + 0.03,
           yPosition: spawnY,
           type: 'blue',
           damage: bulletDmg,
@@ -910,7 +873,9 @@ extension _GameScreenGameLoopExt on _GameScreenState {
       if (wsLevel >= 1) {
         _bullets.add(
           Bullet(
-            xPosition: _lastFiredLeft ? _podPositionX - 0.06 : _podPositionX + 0.06,
+            xPosition: _lastFiredLeft
+                ? _podPositionX - 0.06
+                : _podPositionX + 0.06,
             yPosition: spawnY,
             type: 'green',
             damage: bulletDmg,
@@ -921,7 +886,9 @@ extension _GameScreenGameLoopExt on _GameScreenState {
       if (wsLevel >= 2) {
         _bullets.add(
           Bullet(
-            xPosition: _lastFiredLeft ? _podPositionX - 0.09 : _podPositionX + 0.09,
+            xPosition: _lastFiredLeft
+                ? _podPositionX - 0.09
+                : _podPositionX + 0.09,
             yPosition: spawnY,
             speed: 0.016,
             type: 'red',
@@ -933,7 +900,9 @@ extension _GameScreenGameLoopExt on _GameScreenState {
       if (wsLevel >= 3) {
         _bullets.add(
           Bullet(
-            xPosition: _lastFiredLeft ? _podPositionX - 0.13 : _podPositionX + 0.13,
+            xPosition: _lastFiredLeft
+                ? _podPositionX - 0.13
+                : _podPositionX + 0.13,
             yPosition: spawnY,
             type: 'purple',
             damage: bulletDmg,
@@ -965,7 +934,10 @@ extension _GameScreenGameLoopExt on _GameScreenState {
     for (int i = firstNew; i < _bullets.length; i++) {
       final b = _bullets[i];
       _vfx.muzzle(
-        Offset(_screenSize.width * b.xPosition, _screenSize.height * b.yPosition),
+        Offset(
+          _screenSize.width * b.xPosition,
+          _screenSize.height * b.yPosition,
+        ),
         _bulletColor(b.type),
       );
     }

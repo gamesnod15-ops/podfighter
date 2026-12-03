@@ -719,7 +719,7 @@ extension _GameScreenLifecycleExt on _GameScreenState {
   // Pod HP sıfıra inince: pod yok olur, 3sn bekler, sonra oyun biter
   Future<void> _handlePodDeath() async {
     if (_endSequenceStarted) return;
-    _setState_(() => _podDead = true);
+    _destroyShip();
     await Future.delayed(const Duration(seconds: 3));
     if (!mounted) return;
     _startEndSequence();

@@ -51,6 +51,30 @@ extension _GameScreenVfxExt on _GameScreenState {
     }
   }
 
+  /// Centre of the player's ship in screen pixels.
+  Offset _podCenter() =>
+      Offset(_screenSize.width * _podPositionX + 12, _screenSize.height - 114);
+
+  /// Destroys the player's ship: hides the sprite and plays one clean
+  /// explosion sequence (main blast, then two smaller follow-ups).
+  void _destroyShip() {
+    if (_podDead) return;
+    final c = _podCenter();
+    _setState_(() => _podDead = true);
+    _enginePower = 0;
+    _vfx.explosion(c, scale: 2.0);
+    _vfx.explosion(c, scale: 0.9, tint: const Color(0xFF8FD8FF));
+    _shakeScreen(12.0);
+    Future.delayed(const Duration(milliseconds: 150), () {
+      if (!mounted) return;
+      _vfx.explosion(c.translate(-20, 10), scale: 0.9);
+    });
+    Future.delayed(const Duration(milliseconds: 320), () {
+      if (!mounted) return;
+      _vfx.explosion(c.translate(18, -8), scale: 0.75);
+    });
+  }
+
   /// Screen position of the pod's main engine nozzle.
   Offset _podNozzle() {
     if (_usesWarship) return _warshipNozzles()[1].pos;
