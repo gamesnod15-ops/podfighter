@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:pod_fighter/models/game_models.dart';
@@ -69,60 +70,45 @@ Future<void> showRandomPromoPopup({
 }
 
 // ────────────────────────────────────────────────────────────
-// Shared helpers
-// ────────────────────────────────────────────────────────────
-
-BoxDecoration _promoDialogDecoration({
-  required List<Color> gradientColors,
-  required Color glowColor,
-}) => BoxDecoration(
-  borderRadius: BorderRadius.circular(24),
-  gradient: LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: gradientColors,
-  ),
-  border: Border.all(color: glowColor.withValues(alpha: 0.45), width: 1.6),
-  boxShadow: [
-    BoxShadow(
-      color: glowColor.withValues(alpha: 0.22),
-      blurRadius: 36,
-      spreadRadius: 2,
-    ),
-  ],
-);
-
-Widget _promoCloseButton(VoidCallback onClose) => GestureDetector(
-  onTap: onClose,
-  child: Container(
-    padding: const EdgeInsets.all(7),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.12),
-      shape: BoxShape.circle,
-      border: Border.all(color: Colors.white24),
-    ),
-    child: const Icon(Icons.close, color: Colors.white60, size: 16),
-  ),
-);
-
-// ────────────────────────────────────────────────────────────
 // 2) COIN SHOP PROMO DIALOG
 // ────────────────────────────────────────────────────────────
+//
+// Laid out on the 981x1175 grid of panels_ana_panel_bos.png (the design
+// mock-up places the panel and every asset at 1:1 on that grid), then
+// scaled by one factor to the dialog width.
+
+const String _coinShopDir = 'assets/images/coin-shop';
+const double _coinShopW = 981;
+const double _coinShopH = 1175;
 
 class _CoinPackage {
   final String productId;
   final int coins;
   final String fallbackPrice;
-  final String emoji;
   final bool isHotDeal;
+
+  /// Row title as written in the design (Turkish thousands separator).
   final String label;
+
+  // Positions on the 981x1175 panel grid.
+  final String icon;
+  final Rect iconRect;
+  final double labelX;
+  final double labelCenterY;
+  final String button;
+  final Rect buttonRect;
 
   const _CoinPackage({
     required this.productId,
     required this.coins,
     required this.fallbackPrice,
-    required this.emoji,
     required this.label,
+    required this.icon,
+    required this.iconRect,
+    required this.labelX,
+    required this.labelCenterY,
+    required this.button,
+    required this.buttonRect,
     this.isHotDeal = false,
   });
 }
@@ -132,37 +118,62 @@ const _coinPackages = [
     productId: 'coins_1000',
     coins: 1000,
     fallbackPrice: '25 TRY',
-    emoji: '🪙',
-    label: '1,000',
+    label: '1.000 Jeton',
+    icon: 'icons_1000.png',
+    iconRect: Rect.fromLTWH(56, 280, 150, 133),
+    labelX: 292,
+    labelCenterY: 347,
+    button: 'buttons_yazisiz_1.png',
+    buttonRect: Rect.fromLTWH(702, 309, 228, 85),
   ),
   _CoinPackage(
     productId: 'coins_5000',
     coins: 5000,
     fallbackPrice: '100 TRY',
-    emoji: '💰',
-    label: '5,000',
+    label: '5.000 Jeton',
+    icon: 'icons_5000.png',
+    iconRect: Rect.fromLTWH(47, 435, 171, 141),
+    labelX: 293,
+    labelCenterY: 502,
+    button: 'buttons_yazisiz_1.png',
+    buttonRect: Rect.fromLTWH(706, 464, 228, 87),
   ),
   _CoinPackage(
     productId: 'coins_10000',
     coins: 10000,
     fallbackPrice: '130 TRY',
-    emoji: '🏆',
-    label: '10,000',
+    label: '10.000 Jeton',
+    icon: 'icons_10000_sandik.png',
+    iconRect: Rect.fromLTWH(50, 606, 200, 183),
+    labelX: 301,
+    labelCenterY: 669,
+    button: 'buttons_yazisiz_1.png',
+    buttonRect: Rect.fromLTWH(707, 655, 228, 90),
     isHotDeal: true,
   ),
   _CoinPackage(
     productId: 'coins_100000',
     coins: 100000,
     fallbackPrice: '1.100 TRY',
-    emoji: '💎',
-    label: '100K',
+    label: '100.000 Jeton',
+    icon: 'icons_100000_kristal.png',
+    iconRect: Rect.fromLTWH(47, 812, 185, 145),
+    labelX: 299,
+    labelCenterY: 878,
+    button: 'buttons_yazisiz_1.png',
+    buttonRect: Rect.fromLTWH(706, 841, 228, 88),
   ),
   _CoinPackage(
     productId: 'coins_1000000',
     coins: 1000000,
     fallbackPrice: '4.000 TRY',
-    emoji: '🌌',
-    label: '1M',
+    label: '1.000.000 Jeton',
+    icon: 'icons_1000000_kasa.png',
+    iconRect: Rect.fromLTWH(47, 965, 195, 165),
+    labelX: 295,
+    labelCenterY: 1041,
+    button: 'buttons_yazisiz_1.png',
+    buttonRect: Rect.fromLTWH(706, 1003, 228, 88),
   ),
 ];
 
@@ -241,253 +252,411 @@ class _CoinShopPromoDialogState extends State<_CoinShopPromoDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final screen = MediaQuery.of(context).size;
+    const hInset = 12.0;
+    // Fit the panel's fixed aspect inside the screen, leaving room for the
+    // outer glow, so nothing ever spills past the frame.
+    final maxW = screen.width - hInset * 2;
+    final maxH = screen.height * 0.86;
+    final w = min(min(maxW, maxH * _coinShopW / _coinShopH), 520.0);
+    final s = w / _coinShopW;
+
+    Widget at(Rect r, Widget child) => Positioned(
+      left: r.left * s,
+      top: r.top * s,
+      width: r.width * s,
+      height: r.height * s,
+      child: child,
+    );
+
+    Widget img(String name, {BoxFit fit = BoxFit.fill}) =>
+        Image.asset('$_coinShopDir/$name', fit: fit);
+
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 44),
-      child: Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.82,
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
-        decoration: _promoDialogDecoration(
-          gradientColors: [
-            const Color(0xFF1A1100),
-            const Color(0xFF221800),
-            const Color(0xFF0E0B00),
-          ],
-          glowColor: Colors.amber,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: hInset),
+      child: SizedBox(
+        width: w,
+        height: _coinShopH * s,
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            // Header
-            Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.amber.withValues(alpha: 0.95),
-                        Colors.orange.shade700.withValues(alpha: 0.85),
-                      ],
+            // Outer neon bloom that follows the chamfered frame.
+            Positioned(
+              left: -6 * s,
+              top: -6 * s,
+              right: -6 * s,
+              bottom: -6 * s,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.75,
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(
+                      sigmaX: 22 * s,
+                      sigmaY: 22 * s,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.amber.withValues(alpha: 0.5),
-                        blurRadius: 14,
-                      ),
-                    ],
+                    child: Image.asset(
+                      '$_coinShopDir/panels_ana_panel_bos.png',
+                      fit: BoxFit.fill,
+                      color: const Color(0xFF1E9BFF),
+                      colorBlendMode: BlendMode.srcIn,
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.monetization_on_rounded,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Jeton Mağazası',
-                        style: TextStyle(
-                          color: Colors.amber,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                      Text(
-                        'Anında hesabınıza teslim edilir',
-                        style: TextStyle(
-                          color: Colors.amber.withValues(alpha: 0.65),
-                          fontSize: 11.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                _promoCloseButton(widget.onClose),
-              ],
-            ),
-
-            const SizedBox(height: 6),
-            Divider(color: Colors.amber.withValues(alpha: 0.2), height: 16),
-
-            // Package list
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    for (final pkg in _coinPackages) ...[
-                      _buildPackageCard(pkg),
-                      const SizedBox(height: 8),
-                    ],
-                  ],
                 ),
               ),
             ),
+            Positioned.fill(child: img('panels_ana_panel_bos.png')),
+
+            // ── Header ──
+            at(const Rect.fromLTWH(38, 70, 142, 140), img('icons_jeton.png')),
+            Positioned(
+              left: 198 * s,
+              top: 78 * s,
+              right: 150 * s,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Jeton Mağazası',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 52 * s,
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                    shadows: [
+                      Shadow(
+                        color: Colors.black.withValues(alpha: 0.5),
+                        offset: Offset(0, 2 * s),
+                        blurRadius: 4 * s,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 198 * s,
+              top: 148 * s,
+              right: 60 * s,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Anında hesabınıza teslim edilir!',
+                  style: TextStyle(
+                    color: const Color(0xFF5FF4F7),
+                    fontSize: 31 * s,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                    shadows: [
+                      Shadow(
+                        color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                        blurRadius: 8 * s,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            at(
+              const Rect.fromLTWH(849, 80, 92, 88),
+              GestureDetector(
+                onTap: widget.onClose,
+                behavior: HitTestBehavior.opaque,
+                child: img('buttons_kapat.png'),
+              ),
+            ),
+            for (var i = 0; i < 2; i++)
+              at(
+                const Rect.fromLTWH(65.5, 200, 850, 50),
+                IgnorePointer(child: img('effects_baslik_cizgisi.png')),
+              ),
+
+            // ── Best-price highlight (behind the 10.000 row) ──
+            ..._buildPremiumGlow(s),
+
+            // ── Package rows ──
+            for (final pkg in _coinPackages) ..._buildPackageRow(pkg, s, img),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildPackageCard(_CoinPackage pkg) {
-    final product = _iapService.getProduct(pkg.productId);
-    final displayPrice = product?.price ?? pkg.fallbackPrice;
-    final canBuy = _iapReady && !_isPurchasing;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        gradient: pkg.isHotDeal
-            ? const LinearGradient(
-                colors: [Color(0xFF5C2900), Color(0xFF8B4513)],
-              )
-            : LinearGradient(
-                colors: [
-                  Colors.black.withValues(alpha: 0.45),
-                  Colors.amber.withValues(alpha: 0.06),
-                ],
-              ),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: pkg.isHotDeal
-              ? Colors.orange.withValues(alpha: 0.7)
-              : Colors.amber.withValues(alpha: 0.25),
-          width: pkg.isHotDeal ? 1.5 : 0.8,
-        ),
-        boxShadow: pkg.isHotDeal
-            ? [
-                BoxShadow(
-                  color: Colors.orange.withValues(alpha: 0.25),
-                  blurRadius: 14,
-                ),
-              ]
-            : null,
-      ),
-      child: Stack(
-        children: [
-          Row(
+  List<Widget> _buildPremiumGlow(double s) {
+    // A light streak: an elliptical orange bloom with a thin hot core,
+    // both brightest in the middle and fading towards the ends.
+    Widget line(
+      double left,
+      double top,
+      double width,
+      double thickness, {
+      double peak = 0.5,
+    }) {
+      const bloomH = 56.0;
+      return Positioned(
+        left: left * s,
+        top: (top - bloomH / 2) * s,
+        width: width * s,
+        height: bloomH * s,
+        child: IgnorePointer(
+          child: Stack(
             children: [
-              // Coin circle
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      Colors.amber.shade700,
-                      Colors.amber.shade900.withValues(alpha: 0.3),
-                    ],
-                  ),
-                  border: Border.all(
-                    color: Colors.amber.withValues(alpha: 0.5),
-                  ),
-                ),
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(pkg.emoji, style: const TextStyle(fontSize: 18)),
-                      Text(
-                        pkg.label,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
+              Positioned.fill(
+                child: FractionallySizedBox(
+                  alignment: Alignment(peak * 2 - 1, 0),
+                  widthFactor: 0.8,
+                  child: _ellipseGlow(const [
+                    Color(0xCCFF8A10),
+                    Color(0x55FF7A00),
+                    Color(0x00FF7A00),
+                  ], const [0, 0.45, 1]),
                 ),
               ),
-              const SizedBox(width: 12),
-              // Name + badge
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${pkg.label} Jeton',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: (bloomH - thickness) / 2 * s,
+                height: thickness * s,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: const [
+                        Color(0x00FF8A00),
+                        Color(0xC0FF9A20),
+                        Color(0xFFFFC040),
+                        Color(0xC0FF9A20),
+                        Color(0x00FF8A00),
+                      ],
+                      stops: [0, peak * 0.4, peak, peak + (1 - peak) * 0.6, 1],
                     ),
-                    if (pkg.isHotDeal)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFFF6B35), Color(0xFFFFD700)],
-                            ),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            '🔥 EN İYİ FİYAT',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              // Buy button
-              ElevatedButton(
-                onPressed: canBuy ? () => _buy(pkg.productId) : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: pkg.isHotDeal ? Colors.orange : Colors.amber,
-                  disabledBackgroundColor: Colors.grey.shade800,
-                  foregroundColor: Colors.black,
-                  disabledForegroundColor: Colors.white38,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  elevation: pkg.isHotDeal ? 4 : 2,
                 ),
-                child: _isPurchasing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.black,
-                        ),
-                      )
-                    : Text(
-                        displayPrice,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
               ),
             ],
           ),
-        ],
+        ),
+      );
+    }
+
+    return [
+      // Warm band between the two lines, strongest behind the chest and
+      // feathered on every side so it melts into the panel.
+      Positioned(
+        left: 20 * s,
+        top: 612 * s,
+        width: 930 * s,
+        height: 184 * s,
+        child: IgnorePointer(
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (r) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0x00FFFFFF),
+                Color(0xFFFFFFFF),
+                Color(0xFFFFFFFF),
+                Color(0x00FFFFFF),
+              ],
+              stops: [0, 0.12, 0.88, 1],
+            ).createShader(r),
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0x00A04A00),
+                    Color(0x80A04A00),
+                    Color(0x58783800),
+                    Color(0x30783800),
+                    Color(0x00783800),
+                  ],
+                  stops: [0, 0.06, 0.35, 0.7, 0.95],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      Positioned(
+        left: 25 * s,
+        top: 603 * s,
+        width: 930 * s,
+        height: 190 * s,
+        child: IgnorePointer(
+          child: Opacity(
+            opacity: 0.6,
+            child: Image.asset(
+              '$_coinShopDir/effects_premium_vurgu.png',
+              fit: BoxFit.fill,
+            ),
+          ),
+        ),
+      ),
+      // Hot glow behind the chest.
+      Positioned(
+        left: -110 * s,
+        top: 538 * s,
+        width: 520 * s,
+        height: 320 * s,
+        child: IgnorePointer(
+          child: _ellipseGlow(const [
+            Color(0xFFF08800),
+            Color(0xE0D06800),
+            Color(0x60A04C00),
+            Color(0x00A04C00),
+          ], const [0, 0.35, 0.7, 1]),
+        ),
+      ),
+      line(180, 619, 600, 4),
+      line(40, 787, 880, 3.5, peak: 0.25),
+    ];
+  }
+
+  /// A radial glow stretched to fill its box, so it fades out exactly at
+  /// the box edges (a plain RadialGradient gets clipped on wide boxes).
+  Widget _ellipseGlow(List<Color> colors, List<double> stops) => FittedBox(
+    fit: BoxFit.fill,
+    child: SizedBox(
+      width: 100,
+      height: 100,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(colors: colors, stops: stops),
+        ),
+      ),
+    ),
+  );
+
+  /// The chest art has its glow baked into an opaque box; fade its edges so
+  /// no hard rectangle shows against the highlight.
+  Widget _feather(Widget child) {
+    Shader edge(Rect r, Alignment begin, Alignment end) => LinearGradient(
+      begin: begin,
+      end: end,
+      colors: const [
+        Color(0x00FFFFFF),
+        Color(0xFFFFFFFF),
+        Color(0xFFFFFFFF),
+        Color(0x00FFFFFF),
+      ],
+      stops: const [0, 0.22, 0.8, 1],
+    ).createShader(r);
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) =>
+          edge(r, Alignment.centerLeft, Alignment.centerRight),
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (r) =>
+            edge(r, Alignment.topCenter, Alignment.bottomCenter),
+        child: child,
       ),
     );
+  }
+
+  List<Widget> _buildPackageRow(
+    _CoinPackage pkg,
+    double s,
+    Widget Function(String, {BoxFit fit}) img,
+  ) {
+    final product = _iapService.getProduct(pkg.productId);
+    final displayPrice = product?.price ?? pkg.fallbackPrice;
+    final canBuy = _iapReady && !_isPurchasing;
+    final r = pkg.buttonRect;
+
+    return [
+      Positioned(
+        left: pkg.iconRect.left * s,
+        top: pkg.iconRect.top * s,
+        width: pkg.iconRect.width * s,
+        height: pkg.iconRect.height * s,
+        child: IgnorePointer(
+          child: pkg.isHotDeal
+              ? _feather(img(pkg.icon, fit: BoxFit.contain))
+              : img(pkg.icon, fit: BoxFit.contain),
+        ),
+      ),
+      Positioned(
+        left: pkg.labelX * s,
+        top: (pkg.labelCenterY - 35) * s,
+        width: (690 - pkg.labelX) * s,
+        height: 70 * s,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            pkg.label,
+            style: TextStyle(
+              color: const Color(0xFFF8F9F9),
+              fontSize: 42 * s,
+              fontWeight: FontWeight.w800,
+              height: 1.0,
+              shadows: [
+                Shadow(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  offset: Offset(0, 2 * s),
+                  blurRadius: 4 * s,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      if (pkg.isHotDeal)
+        Positioned(
+          left: 299 * s,
+          top: 707 * s,
+          width: 246 * s,
+          height: 52 * s,
+          child: IgnorePointer(child: img('badges_en_iyi_fiyat.png')),
+        ),
+      Positioned(
+        left: r.left * s,
+        top: r.top * s,
+        width: r.width * s,
+        height: r.height * s,
+        child: GestureDetector(
+          onTap: canBuy ? () => _buy(pkg.productId) : null,
+          behavior: HitTestBehavior.opaque,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              img(pkg.button),
+              // Text sits on the button face, above the soft bottom glow.
+              Padding(
+                padding: EdgeInsets.fromLTRB(26 * s, 8 * s, 26 * s, 14 * s),
+                child: Center(
+                  child: _isPurchasing
+                      ? SizedBox(
+                          width: 30 * s,
+                          height: 30 * s,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 3.5 * s,
+                            color: const Color(0xFF2C1F00),
+                          ),
+                        )
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            displayPrice,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: const Color(0xFF2C1F00),
+                              fontSize: 40 * s,
+                              fontWeight: FontWeight.w900,
+                              height: 1.0,
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
   }
 }
 
