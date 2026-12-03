@@ -155,7 +155,7 @@ class _HangarViewState extends State<HangarView>
     // Start button sits just above the nav bar; the stats panel stretches to
     // fill whatever is left between the description and the button.
     final midH = canvasH - _navH - _midY - midShift;
-    _startTop = midH - 130 - 28;
+    _startTop = midH - 162 - 22;
     _panelTop = 648 + _lowerShift;
     _panelH = math.max(330.0, _startTop - 30 - _panelTop);
     final cw = _designW * s;
@@ -604,20 +604,20 @@ class _HangarViewState extends State<HangarView>
           height: _panelH,
           child: _statsPanel(),
         ),
-        // Shield
+        // Shield: top-right of the ship
         Positioned(
-          left: 46,
-          top: _startTop + 16,
-          width: 110,
-          height: 110,
+          left: 688,
+          top: 6,
+          width: 104,
+          height: 104,
           child: _shieldButton(),
         ),
         // Start
         Positioned(
-          left: 470 - 275,
+          left: 470 - 340,
           top: _startTop,
-          width: 550,
-          height: 130,
+          width: 680,
+          height: 162,
           child: GestureDetector(
             key: widget.startButtonKey,
             behavior: HitTestBehavior.opaque,
