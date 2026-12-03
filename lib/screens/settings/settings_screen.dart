@@ -245,8 +245,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // ───────────────────────────── Build ─────────────────────────────
 
+  /// Row height and gap between blocks, sized so the list fills the screen
+  /// between the header and the platform.
+  double _rowH = 44;
+  double _gap = 10;
+
   @override
   Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final topPad = math.max(4.0, mq.padding.top - 14);
+    const bottomPad = 96.0;
+    final avail = mq.size.height - topPad - bottomPad;
+    const fixed = 46.0 + 46 + 8 + 7; // header, reset, card padding, dividers
+    _rowH = ((avail - fixed - 5 * 16) / 11).clamp(44.0, 54.0);
+    _gap = ((avail - fixed - 11 * _rowH) / 5.4).clamp(10.0, 40.0);
     return Scaffold(
       backgroundColor: const Color(0xFF050B17),
       body: Stack(
@@ -289,17 +301,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SafeArea(
             top: false,
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                14,
-                math.max(4.0, MediaQuery.of(context).padding.top - 14),
-                14,
-                80,
-              ),
+              padding: EdgeInsets.fromLTRB(14, topPad, 14, bottomPad),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _header(),
-                  const SizedBox(height: 6),
+                  SizedBox(height: _gap * 1.4),
                   _card([
                     _sliderRow(
                       icon: Icons.music_note_rounded,
@@ -324,7 +331,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       },
                     ),
                   ]),
-                  const SizedBox(height: 8),
+                  SizedBox(height: _gap),
                   _card([
                     _segmentRow(
                       icon: Icons.desktop_windows_rounded,
@@ -353,7 +360,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onChanged: _s.setScreenShake,
                     ),
                   ]),
-                  const SizedBox(height: 8),
+                  SizedBox(height: _gap),
                   _card([
                     _sliderRow(
                       icon: Icons.my_location_rounded,
@@ -362,7 +369,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onChanged: _s.setSensitivity,
                     ),
                   ]),
-                  const SizedBox(height: 8),
+                  SizedBox(height: _gap),
                   _card([
                     _linkRow(
                       icon: Icons.cloud_upload_outlined,
@@ -380,7 +387,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: _openPrivacy,
                     ),
                   ]),
-                  const SizedBox(height: 12),
+                  SizedBox(height: _gap),
                   Center(child: _resetButton()),
                 ],
               ),
@@ -506,22 +513,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
       child: SizedBox(
-        height: 44,
+        height: _rowH,
         child: Row(
-        children: [
-          Icon(icon, color: const Color(0xFF6FD8FF), size: 21),
-          const SizedBox(width: 10),
-          if (labelFlex > 0)
-            SizedBox(
-              width: labelFlex,
-              child: Text(label, style: _labelStyle, maxLines: 1),
-            )
-          else
-            Text(label, style: _labelStyle),
-          const SizedBox(width: 10),
-          Expanded(child: trailing),
-        ],
-      ),
+          children: [
+            Icon(icon, color: const Color(0xFF6FD8FF), size: 21),
+            const SizedBox(width: 10),
+            if (labelFlex > 0)
+              SizedBox(
+                width: labelFlex,
+                child: Text(label, style: _labelStyle, maxLines: 1),
+              )
+            else
+              Text(label, style: _labelStyle),
+            const SizedBox(width: 10),
+            Expanded(child: trailing),
+          ],
+        ),
       ),
     );
     if (onTap == null) return row;
