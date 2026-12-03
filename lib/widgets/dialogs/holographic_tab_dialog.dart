@@ -1,12 +1,8 @@
 import 'package:intl/intl.dart';
-import 'package:pod_fighter/screens/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:pod_fighter/screens/quests/quests_screen.dart';
-import 'package:pod_fighter/screens/profile/hint_screen.dart';
-import 'package:pod_fighter/models/quest_definitions.dart';
 import 'package:pod_fighter/models/sector_model.dart';
 import 'package:pod_fighter/services/storage_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 typedef SystemsChanged = void Function(dynamic coinSystem, dynamic goalSystem);
 
@@ -134,50 +130,15 @@ class HolographicTabDialog extends StatefulWidget {
   State<HolographicTabDialog> createState() => _HolographicTabDialogState();
 }
 
-class _HolographicTabDialogState extends State<HolographicTabDialog>
-    with SingleTickerProviderStateMixin {
+class _HolographicTabDialogState extends State<HolographicTabDialog> {
   late dynamic coinSystem;
   late dynamic goalSystem;
-  late final TabController _tabs;
-  bool _hasCompletedQuest = false;
 
   @override
   void initState() {
     super.initState();
     coinSystem = widget.coinSystem;
     goalSystem = widget.goalSystem;
-    _tabs = TabController(length: 3, vsync: this);
-    _checkQuestRedDot();
-  }
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
-
-  Future<void> _checkQuestRedDot() async {
-    final prefs = await SharedPreferences.getInstance();
-    final currentGoalKm = await StorageService.getCurrentGoalKm();
-    final Map<String, dynamic> map = {};
-    for (final quest in allQuests) {
-      if (quest.id.startsWith('reach_')) {
-        map['${quest.id}_reached'] = prefs.getInt('${quest.id}_reached') ?? 0;
-      } else {
-        map['${quest.id}_collected'] =
-            prefs.getInt('${quest.id}_collected') ?? 0;
-      }
-      map['${quest.id}_claimed'] =
-          prefs.getBool('${quest.id}_claimed') ?? false;
-    }
-    final hasCompleted = allQuests.any(
-      (q) =>
-          q.isVisible(map, currentGoalKm) &&
-          q.isCompleted(map) &&
-          !q.isClaimed(map),
-    );
-    if (!mounted) return;
-    setState(() => _hasCompletedQuest = hasCompleted);
   }
 
   Future<void> _onQuestRewardClaimed() async {
@@ -189,14 +150,13 @@ class _HolographicTabDialogState extends State<HolographicTabDialog>
     if (widget.onSystemsChanged != null) {
       widget.onSystemsChanged!(coinSystem, goalSystem);
     }
-    _checkQuestRedDot();
   }
 
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     final panelW = (screen.width - 24).clamp(280.0, 440.0);
-    final panelH = (panelW * 1.47).clamp(0.0, screen.height - 64);
+    final panelH = (panelW * 1.38).clamp(0.0, screen.height - 64);
     const cut = 18.0;
 
     return Dialog(
@@ -244,55 +204,15 @@ class _HolographicTabDialogState extends State<HolographicTabDialog>
                             ? (coinSystem.totalCoins as num)
                             : null,
                       ),
-                      const SizedBox(height: 12),
-                      _TabStrip(
-                        controller: _tabs,
-                        showDot: _hasCompletedQuest,
-                        labels: const ['Görevler', 'İpuçları', 'Ayarlar'],
+                      const SizedBox(height: 16),
+                      _JourneyPanel(
+                        kumulatifKm: widget.kumulatifKm,
+                        tamamlananlar: widget.tamamlananlar,
                       ),
-                      const SizedBox(height: 14),
                       Expanded(
-                        child: TabBarView(
-                          controller: _tabs,
-                          children: [
-                            Column(
-                              children: [
-                                _JourneyPanel(
-                                  kumulatifKm: widget.kumulatifKm,
-                                  tamamlananlar: widget.tamamlananlar,
-                                ),
-                                Expanded(
-                                  child: QuestsScreen(
-                                    currentReach: widget.currentReach,
-                                    onRewardClaimed: _onQuestRewardClaimed,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: HintScreen(),
-                            ),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                width: double.infinity,
-                                height: double.infinity,
-                                decoration: const BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(0xFF0F0C29),
-                                      Color(0xFF302B63),
-                                      Color(0xFF24243e),
-                                    ],
-                                  ),
-                                ),
-                                child: SettingsScreen(),
-                              ),
-                            ),
-                          ],
+                        child: QuestsScreen(
+                          currentReach: widget.currentReach,
+                          onRewardClaimed: _onQuestRewardClaimed,
                         ),
                       ),
                     ],
@@ -354,223 +274,6 @@ class _Header extends StatelessWidget {
       ),
     );
   }
-}
-
-// ── Tabs: Görevler / İpuçları / Ayarlar ────────────────────────────────────
-class _TabStrip extends StatelessWidget {
-  final TabController controller;
-  final bool showDot;
-  final List<String> labels;
-  const _TabStrip({
-    required this.controller,
-    required this.showDot,
-    required this.labels,
-  });
-
-  static const _icons = [
-    Icons.assignment_outlined,
-    Icons.lightbulb_outline_rounded,
-    Icons.settings_rounded,
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 44,
-      child: AnimatedBuilder(
-        animation: controller.animation!,
-        builder: (context, _) {
-          final pos = controller.animation!.value;
-          return CustomPaint(
-            painter: _TabStripPainter(position: pos, count: labels.length),
-            child: Row(
-              children: List.generate(labels.length, (i) {
-                final t = (1 - (pos - i).abs()).clamp(0.0, 1.0);
-                final color = Color.lerp(
-                  const Color(0xFFB9D3EC),
-                  Colors.white,
-                  t,
-                )!;
-                return Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => controller.animateTo(i),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    _icons[i],
-                                    size: 22,
-                                    color: Color.lerp(
-                                      const Color(0xFF6EC9F2),
-                                      const Color(0xFF7FE3FF),
-                                      t,
-                                    ),
-                                    shadows: const [
-                                      Shadow(
-                                        color: Color(0xFF29B6F6),
-                                        blurRadius: 8,
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Text(
-                                    labels[i],
-                                    style: TextStyle(
-                                      color: color,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (i == 0 && showDot)
-                                Positioned(
-                                  right: -12,
-                                  top: -6,
-                                  child: Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFF2D2D),
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.red.withValues(
-                                            alpha: 0.7,
-                                          ),
-                                          blurRadius: 6,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _TabStripPainter extends CustomPainter {
-  final double position;
-  final int count;
-  const _TabStripPainter({required this.position, required this.count});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width / count;
-    const c = 9.0;
-
-    // Whole strip: faint chamfered outline and dark fill.
-    final strip = Path()
-      ..moveTo(c, 0)
-      ..lineTo(size.width - c, 0)
-      ..lineTo(size.width, c)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..lineTo(0, c)
-      ..close();
-    canvas.drawPath(
-      strip,
-      Paint()..color = const Color(0xFF071A30).withValues(alpha: 0.55),
-    );
-    canvas.drawPath(
-      strip,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = const Color(0xFF2C6FA0).withValues(alpha: 0.55),
-    );
-
-    // Dividers between inactive tabs.
-    final div = Paint()
-      ..color = const Color(0xFF3F86B8).withValues(alpha: 0.5)
-      ..strokeWidth = 1.2;
-    for (int i = 1; i < count; i++) {
-      final x = w * i;
-      final nearActive =
-          (position - i).abs() < 1.0 || (position - (i - 1)).abs() < 1.0;
-      if (!nearActive) {
-        canvas.drawLine(Offset(x, 12), Offset(x, size.height - 12), div);
-      }
-    }
-
-    // Active tab: chamfered glowing block that slides with the page.
-    final left = position * w;
-    final r = Rect.fromLTWH(left, 0, w, size.height);
-    final tab = Path()
-      ..moveTo(r.left + c, r.top)
-      ..lineTo(r.right, r.top)
-      ..lineTo(r.right, r.bottom - c)
-      ..lineTo(r.right - c, r.bottom)
-      ..lineTo(r.left, r.bottom)
-      ..lineTo(r.left, r.top + c)
-      ..close();
-    canvas.drawPath(
-      tab,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF1B5E93), Color(0xFF0D3560)],
-        ).createShader(r),
-    );
-    canvas.drawPath(
-      tab,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..color = const Color(0xFF2EC5FF).withValues(alpha: 0.45)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
-    );
-    canvas.drawPath(
-      tab,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..color = const Color(0xFF5FD4FF),
-    );
-
-    // Bright baseline under the whole strip, strongest under the active tab.
-    final base = Paint()
-      ..strokeWidth = 2
-      ..color = const Color(0xFF2EA8E6).withValues(alpha: 0.7);
-    canvas.drawLine(
-      Offset(0, size.height),
-      Offset(size.width, size.height),
-      base,
-    );
-    canvas.drawLine(
-      Offset(r.left, size.height),
-      Offset(r.right - c, size.height),
-      Paint()
-        ..strokeWidth = 3
-        ..color = const Color(0xFF7FE6FF)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_TabStripPainter old) =>
-      old.position != position || old.count != count;
 }
 
 // ── Panel shape: chamfered corners with a neon glow ───────────────────────
