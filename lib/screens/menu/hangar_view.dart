@@ -606,7 +606,7 @@ class _HangarViewState extends State<HangarView>
         ),
         // Shield: top-right of the ship
         Positioned(
-          left: 688,
+          left: 618,
           top: 6,
           width: 104,
           height: 104,
