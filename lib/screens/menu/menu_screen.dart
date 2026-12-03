@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/monetization/rewarded_ad_service.dart';
 import 'dart:math' as math;
-import '../../widgets/hud/ui/meteor_layer.dart';
 import '../../services/audio_service.dart';
 import '../../services/storage_service.dart';
 import '../../models/game_models.dart';
@@ -20,6 +19,7 @@ import '../../widgets/dialogs/story_info_tab_dialog.dart';
 import '../../widgets/tutorial/onboarding_tutorial.dart';
 import '../../widgets/dialogs/promo_popup.dart';
 import '../../services/lives_service.dart';
+import 'hangar_view.dart';
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
@@ -35,7 +35,6 @@ class _MenuScreenState extends State<MenuScreen>
   late AnimationController _glowController;
   late AnimationController _buttonFloatController;
   late AnimationController _pulseController;
-  late final String _menuBgAsset;
   final AudioService _audioService = AudioService();
   final ShieldController _shieldController = ShieldController();
 
@@ -91,13 +90,6 @@ class _MenuScreenState extends State<MenuScreen>
       vsync: this,
     )..repeat(reverse: true);
 
-    // Randomize menu background from menu-design folder
-    final bgOptions = [
-      'assets/images/menu-design/menu-bg-stars-1.jpg',
-      'assets/images/menu-design/menu-bg-stars-2.jpg',
-      'assets/images/menu-design/menu-bg-stars-3.jpg',
-    ];
-    _menuBgAsset = bgOptions[math.Random().nextInt(bgOptions.length)];
 
     // Particle background removed: using static menu cover image instead
 
@@ -164,20 +156,21 @@ class _MenuScreenState extends State<MenuScreen>
     final kumulatif = await StorageService.getKumulatifMesafe();
     final tamamlanan = await StorageService.getTamamlananSektorler();
     final weaponLevel = await StorageService.getInt('weapon_level') ?? 0;
-    final activeSkinId = await StorageService.getActiveSkin();
+    final storedSkinId = await StorageService.getActiveSkin();
+    // Boş kayıt = Standart Pod (yükseltmeleri '__default__' altında tutulur)
+    final activeSkinId = (storedSkinId == null || storedSkinId.isEmpty)
+        ? defaultPodSkinId
+        : storedSkinId;
     final activeSkin = allPodSkins()
         .where((s) => s.id == activeSkinId)
         .firstOrNull;
-    final speedLevel = activeSkinId != null
-        ? await StorageService.getPodUpgradeLevel(activeSkinId, 'speed') ??
-              upgradeLevel
-        : upgradeLevel;
-    final goldLevel = activeSkinId != null
-        ? await StorageService.getPodUpgradeLevel(activeSkinId, 'gold') ?? 0
-        : 0;
-    final rocketLevel = activeSkinId != null
-        ? await StorageService.getPodUpgradeLevel(activeSkinId, 'rocket') ?? 0
-        : 0;
+    final speedLevel =
+        await StorageService.getPodUpgradeLevel(activeSkinId, 'speed') ??
+        upgradeLevel;
+    final goldLevel =
+        await StorageService.getPodUpgradeLevel(activeSkinId, 'gold') ?? 0;
+    final rocketLevel =
+        await StorageService.getPodUpgradeLevel(activeSkinId, 'rocket') ?? 0;
 
     setState(() {
       coinSystem = SpaceCoinSystem(totalCoins: coins);
@@ -242,11 +235,6 @@ class _MenuScreenState extends State<MenuScreen>
     );
   }
 
-  void _expandProfileCard() {
-    if (_isProfileExpanded) return;
-    setState(() => _isProfileExpanded = true);
-  }
-
   void _collapseProfileCard() {
     if (!_isProfileExpanded) return;
     setState(() => _isProfileExpanded = false);
@@ -297,29 +285,6 @@ class _MenuScreenState extends State<MenuScreen>
     _collapseProfileCard();
     await _refreshMenuData();
     await _maybeShowReturnPopup();
-  }
-
-  List<MenuProfileAction> _buildProfileActions() {
-    return [
-      MenuProfileAction(
-        label: 'Magaza',
-        assetPath: 'assets/images/icons/shop.png',
-        onTap: _openCoinShop,
-      ),
-      MenuProfileAction(
-        label: 'Skin',
-        assetPath: 'assets/images/icons/skin.png',
-        onTap: _openSkinCollection,
-        showBadge: _hasNewSkinCard,
-      ),
-      MenuProfileAction(
-        label: 'Reklam',
-        assetPath: 'assets/images/icons/ads.png',
-        onTap: _onWatchAdPressed,
-        showBadge: _dailyAdRemaining > 0,
-        badgeText: _dailyAdRemaining > 0 ? '$_dailyAdRemaining' : null,
-      ),
-    ];
   }
 
   Future<void> _playButtonSound() async {
@@ -376,661 +341,186 @@ class _MenuScreenState extends State<MenuScreen>
     super.dispose();
   }
 
+  Future<void> _startMission() async {
+    await _playButtonSound();
+    if (!mounted) return;
+    final consumed = await LivesService.instance.tryConsumeLife();
+    if (!consumed) {
+      if (mounted) await _showNoLivesDialog();
+      return;
+    }
+    if (!mounted) return;
+    await Navigator.pushNamed(context, '/game_screen');
+    await _refreshMenuData();
+    await _maybeShowReturnPopup();
+  }
+
+  Future<void> _openQuestsDialog() async {
+    await _playButtonSound();
+    if (!mounted) return;
+    await showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (context) => HolographicTabDialog(
+        coinSystem: coinSystem,
+        goalSystem: goalSystem,
+        kumulatifKm: _kumulatifKm,
+        tamamlananlar: _tamamlananlar,
+        onSystemsChanged: (newCoin, newGoal) {
+          setState(() {
+            coinSystem = newCoin;
+            goalSystem = newGoal;
+          });
+        },
+      ),
+    );
+    await _refreshMenuData();
+  }
+
+  Future<void> _openSettings() async {
+    await _playButtonSound();
+    if (!mounted) return;
+    await Navigator.pushNamed(context, '/settings');
+    await _refreshMenuData();
+  }
+
+  /// Hangar arrows: switch the active pod among the owned ones.
+  Future<void> _cyclePod(int dir) async {
+    await _playButtonSound();
+    final owned = await StorageService.getOwnedPodSkins();
+    final ids = <String>[
+      defaultPodSkinId,
+      ...allPodSkins().map((s) => s.id).where(owned.contains),
+    ];
+    if (ids.length < 2) return;
+    final cur = ids.indexOf(_activePodId);
+    final next = ids[((cur < 0 ? 0 : cur) + dir) % ids.length];
+    await StorageService.setActiveSkin(next);
+    await _refreshMenuData();
+  }
+
+  Future<void> _onShieldTap() async {
+    if (_shieldController.isAvailable) return;
+    await _onWatchAdGrantShieldPressed();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final profile = _profile;
+    final isDefaultPod = _activePodId == defaultPodSkinId;
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E27),
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0F0C29), Color(0xFF302B63), Color(0xFF24243e)],
+      backgroundColor: const Color(0xFF050B1A),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _shieldController.available,
+              builder: (context, shieldOn, _) => HangarView(
+                backgroundAsset: 'assets/images/level-bg/nebula-bg.jpg',
+                playerName: profile?.displayName ?? '',
+                playerLevel: profile?.level ?? 1,
+                levelProgress: profile?.levelProgress ?? 0,
+                avatarAsset: (profile == null || profile.usesDefaultAvatar)
+                    ? null
+                    : profile.avatarAssetPath,
+                coins: coinSystem.totalCoins.floor(),
+                lives: _lives,
+                maxLives: StorageService.livesMax,
+                livesCountdown: _livesCountdownText(),
+                podName: _activePodName,
+                podDescription: podDescriptionById(_activePodId),
+                podAsset: isDefaultPod ? null : _activePodAsset,
+                canCyclePods: true,
+                shieldAvailable: shieldOn,
+                questsBadge:
+                    goalSystem.canUpgrade() &&
+                    coinSystem.totalCoins >= goalSystem.getUpgradeCost(),
+                rewardsBadge: _hasNewSkinCard,
+                startButtonKey: _startBtnKey,
+                stats: [
+                  HangarStat(
+                    label: 'Silah Seviyesi',
+                    levelText: 'Lv $_menuWeaponLevel/10',
+                    level: _menuWeaponLevel,
+                    maxLevel: 10,
+                    color: const Color(0xFF4FD8FF),
+                    iconAsset: 'assets/images/hangar/stat_weapon.png',
+                    costLabel: _menuWeaponLevel < 10
+                        ? '${200 + _menuWeaponLevel * 100}'
+                        : null,
+                    onTap: _openWeaponUpgradeDialog,
+                  ),
+                  HangarStat(
+                    label: 'Yakıt Gücü',
+                    levelText: 'Lv $_menuGoldLevel/5',
+                    level: _menuGoldLevel,
+                    maxLevel: 5,
+                    color: const Color(0xFFFFC83A),
+                    iconAsset: 'assets/images/hangar/stat_fuel.png',
+                    costLabel: _menuGoldLevel < 5
+                        ? '${120 + _menuGoldLevel * 60}'
+                        : null,
+                    onTap: _openGoldUpgradeDialog,
+                  ),
+                  HangarStat(
+                    label: 'Mesafe',
+                    levelText: 'Lv $_menuSpeedLevel/200',
+                    level: _menuSpeedLevel,
+                    maxLevel: 200,
+                    color: const Color(0xFF5BE89A),
+                    iconAsset: 'assets/images/hangar/stat_distance.png',
+                    costLabel: _menuSpeedLevel < 200
+                        ? '${DistanceGoalSystem.getUpgradeCostForLevel(_menuSpeedLevel).round()}'
+                        : null,
+                    onTap: _openSpeedUpgradeDialog,
+                  ),
+                  HangarStat(
+                    label: 'Roket',
+                    levelText: 'Lv $_menuRocketLevel/5',
+                    level: _menuRocketLevel,
+                    maxLevel: 5,
+                    color: const Color(0xFFFF6B6B),
+                    iconAsset: 'assets/images/hangar/stat_rocket.png',
+                    costLabel: _menuRocketLevel < 5
+                        ? '${300 + _menuRocketLevel * 150}'
+                        : null,
+                    onTap: _openRocketUpgradeDialog,
+                  ),
+                ],
+                onProfile: _openProfileSheet,
+                onFleet: _openPodFleet,
+                onPrevPod: () => _cyclePod(-1),
+                onNextPod: () => _cyclePod(1),
+                onCoinPlus: _openCoinShop,
+                onLivesPlus: _showLivesDialog,
+                onStart: _startMission,
+                onShield: _onShieldTap,
+                onQuests: _openQuestsDialog,
+                onRewards: _openSkinCollection,
+                onSettings: _openSettings,
+                onShop: _openCoinShop,
+              ),
+            ),
           ),
-        ),
-        child: Stack(
-          children: [
+          if (_onboardingStep >= 0)
             Positioned.fill(
-              child: AnimatedBuilder(
-                animation: _floatController,
-                builder: (context, child) {
-                  final t = _floatController.value * 2 * math.pi;
-                  final dx = math.sin(t) * 6.0; // gentle horizontal
-                  final dy = math.cos(t * 0.7) * 4.0; // gentle vertical
-                  return Transform.translate(
-                    offset: Offset(dx, dy),
-                    child: child,
-                  );
+              child: OnboardingTutorialOverlay(
+                step: _onboardingStep,
+                hintButtonKey: _hintBtnKey,
+                startButtonKey: _startBtnKey,
+                onHintButtonTap: () async {
+                  setState(() => _onboardingStep = 1);
+                  await _openQuestsDialog();
+                  if (mounted) setState(() => _onboardingStep = 2);
                 },
-                child: Image.asset(
-                  _menuBgAsset,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  height: double.infinity,
-                  gaplessPlayback: true,
-                ),
+                onStartButtonTap: () async {
+                  await _finishOnboarding();
+                  await _startMission();
+                },
+                onSkip: _finishOnboarding,
               ),
             ),
-
-            MeteorLayer(
-              configs: [
-                MeteorConfig(
-                  'assets/images/menu-design/rock-slide-1.png',
-                  0,
-                  Duration(milliseconds: 3500),
-                ),
-                MeteorConfig(
-                  'assets/images/menu-design/rock-slide-2.png',
-                  1,
-                  Duration(milliseconds: 4300),
-                ),
-                MeteorConfig(
-                  'assets/images/menu-design/rock-slide-3.png',
-                  2,
-                  Duration(milliseconds: 5100),
-                ),
-              ],
-            ),
-
-            Positioned.fill(
-              child: Image.asset(
-                'assets/images/menu-design/menu-cover.png',
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-                gaplessPlayback: true,
-              ),
-            ),
-
-            Positioned(
-              left: _isProfileExpanded ? 16 : 24,
-              right: 16,
-              top: 0,
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: EdgeInsets.only(top: _isProfileExpanded ? 18 : 30),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final cardWidth = math.min(
-                        constraints.maxWidth,
-                        constraints.maxWidth > 760
-                            ? 520.0
-                            : constraints.maxWidth,
-                      );
-
-                      return Align(
-                        alignment: Alignment.topLeft,
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 320),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder: (child, animation) {
-                            return FadeTransition(
-                              opacity: animation,
-                              child: SizeTransition(
-                                sizeFactor: animation,
-                                axisAlignment: -1,
-                                child: child,
-                              ),
-                            );
-                          },
-                          child: _isProfileExpanded
-                              ? SizedBox(
-                                  key: const ValueKey('expanded-profile'),
-                                  width: cardWidth,
-                                  child: MenuProfileCard(
-                                    profile: _profile,
-                                    glowAnimation: _glowController,
-                                    onTap: _openProfileSheet,
-                                    onMinimize: _collapseProfileCard,
-                                    actions: _buildProfileActions(),
-                                  ),
-                                )
-                              : MenuProfileCompactAvatar(
-                                  key: const ValueKey('compact-profile'),
-                                  profile: _profile,
-                                  glowAnimation: _glowController,
-                                  floatAnimation: _floatController,
-                                  onTap: _expandProfileCard,
-                                ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-
-            // Sağ üst: Pod filosu butonu (profil genişleyince gizlenir)
-            if (!_isProfileExpanded)
-              Positioned(
-                top: 5,
-                right: 25,
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 30),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        GestureDetector(
-                          onTap: _openPodFleet,
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.cyan.shade400,
-                                  Colors.blue.shade600,
-                                ],
-                              ),
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.cyan.withValues(alpha: 0.5),
-                                  blurRadius: 12,
-                                  spreadRadius: 2,
-                                ),
-                              ],
-                            ),
-                            child: Image.asset(
-                              'assets/images/icons/rocket-ic.png',
-                              width: 36,
-                              height: 36,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'HANGAR',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            shadows: [
-                              Shadow(color: Colors.black54, blurRadius: 4),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-            // Üst butonlar: coin shop, skin, reklam, info - dairesel yuvalar
-
-            // Alt bar görseli
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Image.asset(
-                'assets/images/menu-design/bottom-bar.png',
-                fit: BoxFit.fitWidth,
-              ),
-            ),
-
-            // Alt butonlar: sağdan sola büyükten küçüğe
-            // right: 16 (play) + 70 (play width) + 15 (gap) = 101
-            Positioned(
-              right: 101,
-              bottom: 10,
-              child: SafeArea(
-                top: false,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GestureDetector(
-                      onTap: _showLivesDialog,
-                      child: Transform.translate(
-                        offset: const Offset(0, 17),
-                        child: _buildLivesIndicator(showCountdown: false),
-                      ),
-                    ),
-                    SizedBox(width: 13),
-
-                    // Shield - 60x60 (10px yukarı)
-                    ValueListenableBuilder<bool>(
-                      valueListenable: _shieldController.available,
-                      builder: (context, available, child) =>
-                          Transform.translate(
-                            offset: Offset(0, available ? 8 : 5),
-                            child: child,
-                          ),
-
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ValueListenableBuilder<bool>(
-                            valueListenable: _shieldController.available,
-                            builder: (context, available, child) {
-                              if (available) return const SizedBox.shrink();
-                              return Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  // Lives indicator - kalkanın yanında
-                                  AnimatedBuilder(
-                                    animation: _pulseController,
-                                    builder: (context, child) {
-                                      final scale =
-                                          1.0 + _pulseController.value * 0.06;
-                                      return Transform.scale(
-                                        scale: scale,
-                                        child: child,
-                                      );
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        gradient: const LinearGradient(
-                                          colors: [
-                                            Color(0xFF6A0DAD),
-                                            Color(0xFF00BFFF),
-                                          ],
-                                        ),
-                                        borderRadius: BorderRadius.circular(12),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(
-                                              0xFF6A0DAD,
-                                            ).withValues(alpha: 0.7),
-                                            blurRadius: 8,
-                                            spreadRadius: 1,
-                                          ),
-                                        ],
-                                      ),
-                                      child: const Text(
-                                        'İzle & Koru\n(Reklam)',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 7,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 0.3,
-                                          height: 1.3,
-                                          shadows: [
-                                            Shadow(
-                                              color: Colors.black45,
-                                              blurRadius: 3,
-                                              offset: Offset(0, 1),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                ],
-                              );
-                            },
-                          ),
-                          GestureDetector(
-                            onTap: () async {
-                              if (_shieldController.isAvailable) {
-                                // Kalkan aktifken butona dokunulamaz
-                                return;
-                              }
-                              await _onWatchAdGrantShieldPressed();
-                            },
-                            child: ValueListenableBuilder<bool>(
-                              valueListenable: _shieldController.available,
-                              builder: (context, available, _) {
-                                return Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    MetallicScifiButton(
-                                      size: 40,
-                                      baseColor: available
-                                          ? const Color(0xFF0b92ce)
-                                          : const Color(0xFF8B0000),
-                                      glowAnim: _glowController,
-                                      child: Image.asset(
-                                        'assets/images/icons/shield.png',
-                                        width: 22,
-                                        height: 22,
-                                        color: available
-                                            ? Colors.white
-                                            : Colors.white54,
-                                      ),
-                                    ),
-                                    if (!available)
-                                      const Icon(
-                                        Icons.close,
-                                        color: Colors.white,
-                                        size: 14,
-                                      ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-
-                    // Hint - 70x70 (20px yukarı)
-                    Transform.translate(
-                      offset: const Offset(0, -20),
-                      child: GestureDetector(
-                        onTap: () async {
-                          await _playButtonSound();
-                          if (!mounted) return;
-                          if (_onboardingStep == 0) {
-                            setState(() => _onboardingStep = 1);
-                          }
-                          await showDialog(
-                            context: context,
-                            barrierDismissible: true,
-                            builder: (context) => HolographicTabDialog(
-                              coinSystem: coinSystem,
-                              goalSystem: goalSystem,
-                              kumulatifKm: _kumulatifKm,
-                              tamamlananlar: _tamamlananlar,
-                              onSystemsChanged: (newCoin, newGoal) {
-                                setState(() {
-                                  coinSystem = newCoin;
-                                  goalSystem = newGoal;
-                                });
-                              },
-                            ),
-                          );
-                          await _refreshMenuData();
-                          if (_onboardingStep == 1 && mounted) {
-                            setState(() => _onboardingStep = 2);
-                          }
-                        },
-                        child: SizedBox(
-                          key: _hintBtnKey,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              MetallicScifiButton(
-                                size: 60, // Eskiden 50
-                                baseColor: const Color(0xFF0b92ce),
-                                glowAnim: _glowController,
-                                child: Image.asset(
-                                  'assets/images/icons/settings.png',
-                                  width: 36, // Eskiden 28
-                                  height: 36,
-                                ),
-                              ),
-                              if (goalSystem.canUpgrade() &&
-                                  coinSystem.totalCoins >=
-                                      goalSystem.getUpgradeCost())
-                                Positioned(
-                                  right: 0,
-                                  top: 0,
-                                  child: Container(
-                                    width: 13,
-                                    height: 13,
-                                    decoration: const BoxDecoration(
-                                      color: Colors.red,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Start button - ayrı Positioned olarak (Row hit test sınırlamaması için)
-            // Transform.translate Row içinde kullanıldığında üst kısım tıklanamıyor,
-            // bu yüzden kendi Positioned'ına alındı.
-
-            // Ekran ortası: seçili pod + progress bar'lar
-            if (!_isProfileExpanded)
-              Positioned(
-                left: 40,
-                right: 40,
-                top: 0,
-                bottom: 0,
-                child: Align(
-                  alignment: Alignment.center,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          const Color(0xFF0A2240).withValues(alpha: 0.50),
-                          const Color(0xFF061830).withValues(alpha: 0.60),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: const Color(0xFF39D2FF).withValues(alpha: 0.30),
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(
-                            0xFF39D2FF,
-                          ).withValues(alpha: 0.08),
-                          blurRadius: 32,
-                          spreadRadius: 4,
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Seçili pod görseli
-                        AnimatedBuilder(
-                          animation: _floatController,
-                          builder: (_, child) => Transform.translate(
-                            offset: Offset(
-                              0,
-                              (0.5 - _floatController.value) * 8,
-                            ),
-                            child: child,
-                          ),
-                          child: Image.asset(
-                            _activePodAsset,
-                            width: 130,
-                            height: 130,
-                            fit: BoxFit.contain,
-                            gaplessPlayback: true,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        // Pod adı
-                        Text(
-                          _activePodName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.8,
-                            shadows: [
-                              Shadow(color: Color(0xFF39D2FF), blurRadius: 8),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        // Pod açıklaması
-                        Text(
-                          podDescriptionById(_activePodId),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.55),
-                            fontSize: 9.5,
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Column(
-                          children: [
-                            _buildMenuProgressBar(
-                              label: 'Silah Seviyesi',
-                              levelText: 'Lv $_menuWeaponLevel/10',
-                              value: (_menuWeaponLevel / 10.0).clamp(0.0, 1.0),
-                              color: const Color(0xFF39D2FF),
-                              icon: Icons.bolt_rounded,
-                              onUpgrade: _openWeaponUpgradeDialog,
-                              upgradeCostLabel: _menuWeaponLevel < 10
-                                  ? '${200 + _menuWeaponLevel * 100}'
-                                  : null,
-                            ),
-                            const SizedBox(height: 8),
-                            _buildMenuProgressBar(
-                              label: 'Yakıt Gücü',
-                              levelText: 'Lv $_menuGoldLevel/5',
-                              value: (_menuGoldLevel / 5.0).clamp(0.0, 1.0),
-                              color: const Color(0xFFFFD740),
-                              icon: Icons.monetization_on_outlined,
-                              onUpgrade: _openGoldUpgradeDialog,
-                              upgradeCostLabel: _menuGoldLevel < 5
-                                  ? '${120 + _menuGoldLevel * 60}'
-                                  : null,
-                            ),
-                            const SizedBox(height: 8),
-                            _buildMenuProgressBar(
-                              label: 'Mesafe',
-                              levelText: 'Lv $_menuSpeedLevel/200',
-                              value: (_menuSpeedLevel / 200.0).clamp(0.0, 1.0),
-                              color: const Color(0xFF69F0AE),
-                              icon: Icons.place_outlined,
-                              onUpgrade: _openSpeedUpgradeDialog,
-                              upgradeCostLabel: _menuSpeedLevel < 200
-                                  ? '${DistanceGoalSystem.getUpgradeCostForLevel(_menuSpeedLevel).round()}'
-                                  : null,
-                            ),
-                            const SizedBox(height: 8),
-                            _buildMenuProgressBar(
-                              label: 'Roket',
-                              levelText: 'Lv $_menuRocketLevel/5',
-                              value: (_menuRocketLevel / 5.0).clamp(0.0, 1.0),
-                              color: const Color(0xFFFF6B6B),
-                              icon: Icons.rocket_launch_rounded,
-                              onUpgrade: _openRocketUpgradeDialog,
-                              upgradeCostLabel: _menuRocketLevel < 5
-                                  ? '${300 + _menuRocketLevel * 150}'
-                                  : null,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-            Positioned(
-              right: 16,
-              bottom: 56,
-              child: SafeArea(
-                top: false,
-                left: false,
-                right: false,
-                child: AnimatedBuilder(
-                  animation: _pulseController,
-                  builder: (context, child) {
-                    final scale = 1.0 + _pulseController.value * 0.12;
-                    return Transform.scale(
-                      scale: scale,
-                      child: GestureDetector(
-                        key: _startBtnKey,
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () async {
-                          await _playButtonSound();
-                          if (!mounted) return;
-                          final consumed = await LivesService.instance
-                              .tryConsumeLife();
-                          if (!consumed) {
-                            if (mounted) await _showNoLivesDialog();
-                            return;
-                          }
-                          await Navigator.pushNamed(context, '/game_screen');
-                          await _refreshMenuData();
-                          await _maybeShowReturnPopup();
-                        },
-                        child: MetallicScifiButton(
-                          size: 70,
-                          baseColor: const Color(0xFF1DB954),
-                          glowAnim: _glowController,
-                          child: Transform.rotate(
-                            angle: -0.21,
-                            child: Image.asset(
-                              'assets/images/icons/play.png',
-                              width: 40,
-                              height: 40,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-
-            // Onboarding tutorial overlay
-            if (_onboardingStep >= 0)
-              Positioned.fill(
-                child: OnboardingTutorialOverlay(
-                  step: _onboardingStep,
-                  hintButtonKey: _hintBtnKey,
-                  startButtonKey: _startBtnKey,
-                  onHintButtonTap: () async {
-                    setState(() => _onboardingStep = 1);
-                    await _playButtonSound();
-                    if (!mounted) return;
-                    await showDialog(
-                      context: context,
-                      barrierDismissible: true,
-                      builder: (context) => HolographicTabDialog(
-                        coinSystem: coinSystem,
-                        goalSystem: goalSystem,
-                        kumulatifKm: _kumulatifKm,
-                        tamamlananlar: _tamamlananlar,
-                        onSystemsChanged: (newCoin, newGoal) {
-                          setState(() {
-                            coinSystem = newCoin;
-                            goalSystem = newGoal;
-                          });
-                        },
-                      ),
-                    );
-                    await _refreshMenuData();
-                    if (mounted) setState(() => _onboardingStep = 2);
-                  },
-                  onStartButtonTap: () async {
-                    await _finishOnboarding();
-                    await _playButtonSound();
-                    if (!mounted) return;
-                    final consumed = await LivesService.instance
-                        .tryConsumeLife();
-                    if (!consumed) {
-                      if (mounted) await _showNoLivesDialog();
-                      return;
-                    }
-                    await Navigator.pushNamed(context, '/game_screen');
-                    await _refreshMenuData();
-                    await _maybeShowReturnPopup();
-                  },
-                  onSkip: _finishOnboarding,
-                ),
-              ),
-
-            // ...existing code...
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -1712,198 +1202,6 @@ class _MenuScreenState extends State<MenuScreen>
     );
     await StorageService.syncPodUpgradesToGameplay(activeSkinId);
     await _refreshMenuData();
-  }
-
-  Widget _buildMenuProgressBar({
-    required String label,
-    required double value,
-    required Color color,
-    required IconData icon,
-    String? levelText,
-    String? upgradeCostLabel,
-    VoidCallback? onUpgrade,
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Icon(icon, color: color, size: 16),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      shadows: const [
-                        Shadow(color: Colors.black54, blurRadius: 3),
-                      ],
-                    ),
-                  ),
-                  if (levelText != null) ...[
-                    const SizedBox(width: 5),
-                    Text(
-                      levelText,
-                      style: TextStyle(
-                        color: color.withValues(alpha: 0.65),
-                        fontSize: 9,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 2),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: LinearProgressIndicator(
-                  value: value,
-                  minHeight: 6,
-                  backgroundColor: Colors.white.withValues(alpha: 0.12),
-                  valueColor: AlwaysStoppedAnimation<Color>(color),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (onUpgrade != null) ...[
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: upgradeCostLabel != null ? onUpgrade : null,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              decoration: BoxDecoration(
-                color: upgradeCostLabel != null
-                    ? color.withValues(alpha: 0.15)
-                    : Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: upgradeCostLabel != null
-                      ? color.withValues(alpha: 0.5)
-                      : Colors.white24,
-                  width: 1,
-                ),
-              ),
-              child: upgradeCostLabel == null
-                  ? const Text(
-                      'MAX',
-                      style: TextStyle(
-                        color: Colors.white54,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
-                      ),
-                    )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Image.asset(
-                          'assets/images/coin.png',
-                          width: 11,
-                          height: 11,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          upgradeCostLabel,
-                          style: TextStyle(
-                            color: color,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildLivesIndicator({bool showCountdown = true}) {
-    final full = _lives >= StorageService.livesMax;
-
-    // Can sayısı rengini belirle: 10'da mavi, azaldığında gri
-    final liveColor = _lives >= StorageService.livesMax
-        ? Colors.blue
-        : Color.lerp(
-            Colors.grey[600]!,
-            Colors.blue,
-            (_lives / StorageService.livesMax).clamp(0, 1),
-          )!;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Mavi yuvarlak zemin içinde kalp ve sayı
-        Transform.rotate(
-          angle: -0.3,
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: liveColor.withValues(alpha: 1.0),
-              border: Border.all(color: liveColor, width: 2),
-              boxShadow: [
-                BoxShadow(
-                  color: liveColor.withValues(alpha: 0.6),
-                  blurRadius: 12,
-                  spreadRadius: 2,
-                ),
-              ],
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(Icons.favorite, color: Colors.white, size: 25),
-                Positioned(
-                  top: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 2,
-                    ),
-
-                    child: Text(
-                      '$_lives',
-                      style: const TextStyle(
-                        color: Color.fromARGB(255, 39, 113, 223),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black54,
-                            blurRadius: 2,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (showCountdown && !full) ...[
-          const SizedBox(height: 6),
-          Text(
-            _livesCountdownText(),
-            style: const TextStyle(
-              color: Colors.white54,
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ],
-    );
   }
 
   Future<void> _showNoLivesDialog() async {
