@@ -104,7 +104,6 @@ const double _designH = 1672;
 const double _bgExt = 400; // extra background rows above/below the canvas
 const double _topH = 270; // avatar, currencies, tabs
 const double _midY = 295; // ship stage … start button
-const double _midH = _designH - _midY - _navH;
 const double _navH = 205; // bottom navigation
 
 class _HangarViewState extends State<HangarView>
@@ -128,6 +127,9 @@ class _HangarViewState extends State<HangarView>
 
   /// Extra vertical space (design units) inserted above the name plate.
   double _lowerShift = 0;
+  double _startTop = 1006;
+  double _panelTop = 648;
+  double _panelH = 330;
 
   /// Seconds since the controller started (wraps every 60 s).
   double get _t => _anim.value * 60;
@@ -136,20 +138,30 @@ class _HangarViewState extends State<HangarView>
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final size = mq.size;
-    final h = size.height - mq.padding.top - mq.padding.bottom;
+    // The game runs immersive, so the insets only cover the camera cut-out:
+    // keep half of them as a margin instead of a full empty band.
+    final padTop = mq.padding.top * 0.5;
+    final padBottom = mq.padding.bottom * 0.5;
+    final h = size.height - padTop - padBottom;
     // One 941 x 1672 design canvas (the mock-up), scaled to fit.
     // One 941-wide design canvas (the mock-up), scaled to the screen width.
     // On tall phones the spare height is shared out between the sections so
     // the layout fills the screen instead of leaving empty bands.
     final s = math.min(size.width / _designW, h / _designH);
     final extra = math.max(0.0, h / s - _designH);
-    final midShift = extra * 0.38;
-    _lowerShift = extra * 0.32;
+    final midShift = extra * 0.35;
+    _lowerShift = extra * 0.15;
     final canvasH = _designH + extra;
+    // Start button sits just above the nav bar; the stats panel stretches to
+    // fill whatever is left between the description and the button.
+    final midH = canvasH - _navH - _midY - midShift;
+    _startTop = midH - 130 - 28;
+    _panelTop = 648 + _lowerShift;
+    _panelH = math.max(330.0, _startTop - 30 - _panelTop);
     final cw = _designW * s;
     final ch = canvasH * s;
     final left = (size.width - cw) / 2;
-    final top = mq.padding.top + (h - ch) / 2;
+    final top = padTop + (h - ch) / 2;
 
     Widget group(double y, double height, Widget child) => Positioned(
       left: 0,
@@ -191,7 +203,7 @@ class _HangarViewState extends State<HangarView>
                   group(0, _topH, _buildTop()),
                   group(
                     _midY + midShift,
-                    _midH + _lowerShift,
+                    midH,
                     _buildMiddle(),
                   ),
                   group(canvasH - _navH, _navH, _buildNav()),
@@ -308,19 +320,19 @@ class _HangarViewState extends State<HangarView>
         ),
         // Tabs
         _tab(
-          left: 88,
+          left: 34,
           label: 'Profil',
           icon: Icons.person_outline_rounded,
           onTap: widget.onProfile,
         ),
         _tab(
-          left: 340,
+          left: 330,
           label: 'Filo',
           icon: Icons.view_in_ar_outlined,
           onTap: widget.onFleet,
         ),
         _tab(
-          left: 592,
+          left: 626,
           label: 'Hangar',
           icon: Icons.rocket_launch_rounded,
           onTap: null,
@@ -440,8 +452,8 @@ class _HangarViewState extends State<HangarView>
     final iconColor = active ? const Color(0xFF6FD8FF) : const Color(0xFFB9D3F0);
     return Positioned(
       left: left,
-      top: 172,
-      width: 262,
+      top: 166,
+      width: 282,
       height: 86,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -588,14 +600,14 @@ class _HangarViewState extends State<HangarView>
         Positioned(
           left: 52,
           width: 837,
-          top: 648 + _lowerShift,
-          height: 330,
+          top: _panelTop,
+          height: _panelH,
           child: _statsPanel(),
         ),
         // Shield
         Positioned(
           left: 46,
-          top: 1022 + _lowerShift,
+          top: _startTop + 16,
           width: 110,
           height: 110,
           child: _shieldButton(),
@@ -603,7 +615,7 @@ class _HangarViewState extends State<HangarView>
         // Start
         Positioned(
           left: 470 - 275,
-          top: 1006 + _lowerShift,
+          top: _startTop,
           width: 550,
           height: 130,
           child: GestureDetector(
