@@ -295,7 +295,7 @@ extension _GameScreenLifecycleExt on _GameScreenState {
       _showCardSelection = false;
       _offeredCards = [];
       _cards.reset();
-      _exhaustParticles.clear();
+      _vfx.clear();
       _shieldRegenAccum = 0.0;
       _droneAngle = 0.0;
       _luckUltraAccum = 0.0;
@@ -404,7 +404,7 @@ extension _GameScreenLifecycleExt on _GameScreenState {
       _podHP = null;
       _podDead = false;
       _showLevelOver = false;
-      _exhaustParticles.clear();
+      _vfx.clear();
     });
   }
 
@@ -875,6 +875,7 @@ extension _GameScreenLifecycleExt on _GameScreenState {
       }
     }
 
+    _vfx.clear();
     _setState_(() {
       _showLevelOver = true;
     });

@@ -79,11 +79,15 @@ extension _GameScreenGameLoopExt on _GameScreenState {
                   count: 20,
                 );
               } catch (_) {}
+              _vfx.explosion(_podNozzle().translate(0, -30), scale: 0.9,
+                  tint: const Color(0xFF7FD4FF));
               _triggerPodHitFlash();
               _shakeScreen(4.0);
               continue;
             }
             // Kalkan yoksa oyunu bitir
+            _explodeObject(object, scale: 1.6);
+            _shakeScreen(10.0);
             try {
               final media = MediaQuery.of(context).size;
               final fx = media.width * object.xPosition;
@@ -334,7 +338,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
                   );
                 } catch (_) {}
 
-                _spawnRockExplosion(obj.xPosition, obj.yPosition);
+                _explodeObject(obj);
                 _shakeScreen(2.0);
 
                 // Reset as rock (not diamond) to keep diamond count normal
@@ -485,6 +489,13 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             // Hit the rock — decrement hitPoints
             obj.hitPoints--;
             bulletsToRemove.add(bullet);
+            _vfx.hit(
+              Offset(
+                _screenSize.width * bullet.xPosition,
+                _screenSize.height * bullet.yPosition,
+              ),
+              _bulletColor(bullet.type),
+            );
             // Mermi isabet hasarını göster
             try {
               final media = MediaQuery.of(context).size;
@@ -508,7 +519,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
                 );
               } catch (_) {}
               AudioService().playSound('achievement');
-              _spawnRockExplosion(obj.xPosition, obj.yPosition);
+              _explodeObject(obj);
               _shakeScreen(3.0);
               // Award coins: 3-5 for normal, or maxHitPoints for HP rocks
               int rockCoinReward = 0;
@@ -595,6 +606,12 @@ extension _GameScreenGameLoopExt on _GameScreenState {
         final rocketsToRemove = <Rocket>[];
         for (final rocket in _rockets) {
           rocket.yPosition -= rocket.speed;
+          _vfx.rocketTrail(
+            Offset(
+              _screenSize.width * rocket.xPosition,
+              _screenSize.height * rocket.yPosition + 26,
+            ),
+          );
           // Hedefe ulaştıysa patlat
           if (rocket.yPosition <= rocket.targetY) {
             rocketsToRemove.add(rocket);
@@ -618,7 +635,8 @@ extension _GameScreenGameLoopExt on _GameScreenState {
               }
             });
             AudioService().playSound('achievement');
-            _shakeScreen(5.0);
+            _spawnRockExplosion(rocket.xPosition, rocket.targetY, scale: 2.2);
+            _shakeScreen(9.0);
             // Patlama yarıçapındaki kayaları yok et
             final double blastRadius =
                 0.25 + _rocketLevel * 0.10; // L1=0.35, L2=0.45, L3=0.55
@@ -634,6 +652,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
               final dy = obj.yPosition - rocket.targetY;
               if (dx * dx + dy * dy <= blastRadius * blastRadius) {
                 // Kaya yok edildi
+                _explodeObject(obj, scale: 0.8);
                 try {
                   final media = MediaQuery.of(context).size;
                   spawnShatterOverlay(
@@ -774,8 +793,10 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             podNormalizedRadius: 32.0 / screenW,
           );
           if (hits.isNotEmpty && !endNow) {
+            _shakeScreen(10.0);
             for (final h in hits) {
               h.takeDamage(h.config.hp); // ani ölüm
+              _spawnRockExplosion(h.x, h.y, scale: 1.5);
               spawnShatterOverlay(
                 context,
                 position: Offset(
@@ -800,8 +821,16 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             );
             if (hit != null) {
               enemyBulletsToRemove.add(bullet);
+              _vfx.hit(
+                Offset(
+                  _screenSize.width * bullet.xPosition,
+                  _screenSize.height * bullet.yPosition,
+                ),
+                _bulletColor(bullet.type),
+              );
               if (!hit.isAlive) {
-                _spawnRockExplosion(hit.x, hit.y);
+                _spawnRockExplosion(hit.x, hit.y, scale: 1.15);
+                _shakeScreen(2.5);
                 _setState_(() {
                   _coins += 5;
                 });
@@ -867,6 +896,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
         : 0;
     final (:int damage, :bool isCrit) = _calcBulletDamage();
     final int bulletDmg = damage;
+    final int firstNew = _bullets.length;
     _setState_(() {
       _bullets.add(
         Bullet(
@@ -932,5 +962,12 @@ extension _GameScreenGameLoopExt on _GameScreenState {
         );
       }
     });
+    for (int i = firstNew; i < _bullets.length; i++) {
+      final b = _bullets[i];
+      _vfx.muzzle(
+        Offset(_screenSize.width * b.xPosition, _screenSize.height * b.yPosition),
+        _bulletColor(b.type),
+      );
+    }
   }
 }

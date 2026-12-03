@@ -13,6 +13,7 @@ class EnemyFormationLayer {
     required EnemyFormationSystem formation,
     required double screenWidth,
     required double screenHeight,
+    bool drawEnemyBullets = true,
   }) {
     final fid = formation.formationId;
     final widgets = <Widget>[];
@@ -33,7 +34,7 @@ class EnemyFormationLayer {
     }
 
     // �� High-tip mermiler ������������������������������������������������������
-    if (formation.isHighType) {
+    if (drawEnemyBullets && formation.isHighType) {
       for (final b in formation.enemyBullets) {
         widgets.add(
           Positioned(

@@ -1,18 +1,16 @@
 part of 'game_screen.dart';
 
 extension _GameScreenCardExt on _GameScreenState {
-  void _spawnRockExplosion(double xPosition, double yPosition) {
-    final explosionId = _nextUniqueId++;
-    _setState_(() {
-      _rockExplosions.add({'x': xPosition, 'y': yPosition, 'id': explosionId});
-    });
-
-    Future.delayed(const Duration(milliseconds: 900), () {
-      if (!mounted) return;
-      _setState_(() {
-        _rockExplosions.removeWhere((e) => e['id'] == explosionId);
-      });
-    });
+  /// Fiery explosion centred at normalised screen position (x, y).
+  void _spawnRockExplosion(
+    double xPosition,
+    double yPosition, {
+    double scale = 1.0,
+  }) {
+    _vfx.explosion(
+      Offset(_screenSize.width * xPosition, _screenSize.height * yPosition),
+      scale: scale,
+    );
   }
 
   void _triggerCardSelection() {

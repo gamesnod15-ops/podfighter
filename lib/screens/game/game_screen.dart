@@ -14,9 +14,12 @@ import 'package:pod_fighter/services/data/storage/lives_data_service.dart';
 import 'package:pod_fighter/services/data/storage/preference_data_service.dart';
 import 'package:pod_fighter/services/data/storage/score_data_service.dart';
 import 'package:pod_fighter/game_systems/enemy_formation_system.dart';
+import 'package:pod_fighter/entities/enemies/enemy_type.dart';
+import 'package:pod_fighter/entities/enemies/formation_enemy.dart';
 import 'package:pod_fighter/widgets/game/enemy_formation_layer.dart';
-import 'package:pod_fighter/widgets/effects/star_particles.dart';
-import 'package:pod_fighter/widgets/effects/background/parallax_background.dart';
+import 'package:pod_fighter/widgets/effects/background/space_background.dart';
+import 'package:pod_fighter/widgets/effects/vfx/vfx_system.dart';
+import 'package:pod_fighter/widgets/effects/vfx/vfx_textures.dart';
 import 'package:pod_fighter/widgets/hud/ui/level_header.dart';
 import 'package:pod_fighter/widgets/dialogs/level_over.dart';
 import 'package:pod_fighter/models/game_models.dart';
@@ -47,6 +50,7 @@ part 'game_screen_card_system.dart';
 part 'game_screen_game_loop.dart';
 part 'game_screen_lifecycle.dart';
 part 'game_screen_extensions.dart';
+part 'game_screen_vfx.dart';
 
 class GameScreen extends StatefulWidget {
   final DistanceGoalSystem? goalSystem;
@@ -190,10 +194,11 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   final List<Offset> _dronePositions = [];
   int get _refuelPrice => 100 + _speedUpgradeLevel * 50;
 
-  final List<Map<String, dynamic>> _rockExplosions = [];
-
-  // ─── POD EXHAUST PARTICLES ───────────────────────────────────────────────
-  final List<_ExhaustParticle> _exhaustParticles = [];
+  // ─── VISUAL EFFECTS (particles, glow, explosions) ──────────────────────
+  final VfxSystem _vfx = VfxSystem();
+  Ticker? _vfxTicker;
+  Duration _vfxLastTick = Duration.zero;
+  Size _screenSize = Size.zero;
 
   // ─── SCREEN SHAKE ────────────────────────────────────────────────────────
   double _shakeIntensity = 0.0;
@@ -211,6 +216,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    _initVfx();
     _initAsync();
     // Her zaman güncel mesafe hedefini kullan
   }
@@ -224,6 +230,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     _bossAnimTimer?.cancel();
     _dialogueTimer?.cancel();
     _reachTicker?.dispose();
+    _vfxTicker?.dispose();
+    _vfx.dispose();
     _adManager.dispose();
     try {
       _shieldController?.dispose();
@@ -267,39 +275,11 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
             _shakeOffset = Offset.zero;
           }
 
-          // Pod exhaust particles
+          // Pod engine exhaust (blue plasma puffs)
           if (!_engineOff && !_podDead && !_preRun) {
-            final screenW = MediaQuery.of(context).size.width;
-            final screenH = MediaQuery.of(context).size.height;
-            final podX = screenW * _podPositionX;
-            final podY = screenH - 52;
-            final rng = Random();
-            for (int i = 0; i < 2; i++) {
-              _exhaustParticles.add(
-                _ExhaustParticle(
-                  x: podX + (rng.nextDouble() - 0.5) * 20,
-                  y: podY + rng.nextDouble() * 5,
-                  life: 1.0,
-                  maxLife: 1.0,
-                  size: 2.0 + rng.nextDouble() * 3.0,
-                  color: rng.nextBool()
-                      ? const Color(0xFF88CCFF)
-                      : const Color(0xFF4488CC),
-                ),
-              );
-            }
-          }
-          // Update exhaust particles
-          for (int i = _exhaustParticles.length - 1; i >= 0; i--) {
-            _exhaustParticles[i].life -= 0.05;
-            _exhaustParticles[i].y += 1.5;
-            _exhaustParticles[i].x += (Random().nextDouble() - 0.5) * 1.5;
-            if (_exhaustParticles[i].life <= 0) {
-              _exhaustParticles.removeAt(i);
-            }
-          }
-          if (_exhaustParticles.length > 30) {
-            _exhaustParticles.removeRange(0, _exhaustParticles.length - 30);
+            final nozzle = _podNozzle();
+            _vfx.thruster(nozzle, const Color(0xFF3D9BFF));
+            _vfx.thruster(nozzle, const Color(0xFF7FC4FF), strength: 0.8);
           }
         });
       }
@@ -315,6 +295,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     }
 
     final screenSize = MediaQuery.of(context).size;
+    _screenSize = screenSize;
     final screenW = screenSize.width;
     final screenH = screenSize.height;
 
@@ -362,19 +343,21 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           },
           child: Stack(
             children: [
-              ParallaxBackground(cameraX: _podPositionX),
-              // Pod exhaust particles
               Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _ExhaustPainter(_exhaustParticles),
-                  ),
+                child: SpaceBackground(
+                  cameraX: _podPositionX,
+                  active: !_preRun,
+                  speed: _particleSpeed,
                 ),
               ),
+              // Glow below sprites: engine flames, collectible halos
               Positioned.fill(
-                child: StarParticles(
-                  active: !_preRun,
-                  speedMultiplier: _particleSpeed,
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: VfxPainter(_vfx, under: true),
+                    ),
+                  ),
                 ),
               ),
               Positioned(
@@ -443,21 +426,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   left: screenW * object.xPosition,
                   child: Transform.rotate(
                     angle: object.rotation,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color.fromARGB(
-                              95,
-                              255,
-                              255,
-                              255,
-                            ).withValues(alpha: 0.3),
-                            blurRadius: 50,
-                            spreadRadius: 5,
-                          ),
-                        ],
-                      ),
+                    child: SizedBox(
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
@@ -506,200 +475,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   ),
                 );
               }),
-              // === WEAPON BULLETS ===
-              ..._bullets.map((bullet) {
-                // Mermi tipine göre görsel
-                double w, h;
-                Gradient grad;
-                List<BoxShadow> shadows;
-                BorderRadius br;
-                switch (bullet.type) {
-                  case 'green':
-                    w = 8;
-                    h = 30;
-                    br = BorderRadius.circular(4);
-                    grad = const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFF80FFB0),
-                        Color(0xFF00CC55),
-                        Color(0xFF008833),
-                        Color(0x00008833),
-                      ],
-                      stops: [0.0, 0.5, 0.75, 1.0],
-                    );
-                    shadows = [
-                      BoxShadow(
-                        color: Color(0xFF00FF66),
-                        blurRadius: 14,
-                        spreadRadius: 2,
-                      ),
-                      BoxShadow(
-                        color: Color(0xFF00AA44),
-                        blurRadius: 20,
-                        spreadRadius: 1,
-                      ),
-                      BoxShadow(
-                        color: Color(0x2200CC55),
-                        blurRadius: 30,
-                        spreadRadius: 8,
-                      ),
-                    ];
-                    break;
-                  case 'red':
-                    w = 4;
-                    h = 50;
-                    br = BorderRadius.circular(2);
-                    grad = const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFFFF8080),
-                        Color(0xFFFF2020),
-                        Color(0xFFAA0000),
-                        Color(0x00AA0000),
-                      ],
-                      stops: [0.0, 0.4, 0.7, 1.0],
-                    );
-                    shadows = [
-                      BoxShadow(
-                        color: Color(0xFFFF4444),
-                        blurRadius: 10,
-                        spreadRadius: 2,
-                      ),
-                      BoxShadow(
-                        color: Color(0xFFCC0000),
-                        blurRadius: 18,
-                        spreadRadius: 1,
-                      ),
-                      BoxShadow(
-                        color: Color(0x22FF0000),
-                        blurRadius: 35,
-                        spreadRadius: 10,
-                      ),
-                    ];
-                    break;
-                  case 'purple':
-                    w = 10;
-                    h = 32;
-                    br = BorderRadius.circular(5);
-                    grad = const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFFD080FF),
-                        Color(0xFF8800DD),
-                        Color(0xFF5500AA),
-                        Color(0x005500AA),
-                      ],
-                      stops: [0.0, 0.5, 0.75, 1.0],
-                    );
-                    shadows = [
-                      BoxShadow(
-                        color: Color(0xFFBB44FF),
-                        blurRadius: 14,
-                        spreadRadius: 3,
-                      ),
-                      BoxShadow(
-                        color: Color(0xFF7700CC),
-                        blurRadius: 22,
-                        spreadRadius: 1,
-                      ),
-                      BoxShadow(
-                        color: Color(0x22BB44FF),
-                        blurRadius: 35,
-                        spreadRadius: 10,
-                      ),
-                    ];
-                    break;
-                  case 'orange':
-                    w = 7;
-                    h = 38;
-                    br = BorderRadius.circular(3);
-                    grad = const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFFFFCC66),
-                        Color(0xFFFF8800),
-                        Color(0xFFCC5500),
-                        Color(0x00CC5500),
-                      ],
-                      stops: [0.0, 0.5, 0.75, 1.0],
-                    );
-                    shadows = [
-                      BoxShadow(
-                        color: Color(0xFFFFAA00),
-                        blurRadius: 12,
-                        spreadRadius: 2,
-                      ),
-                      BoxShadow(
-                        color: Color(0xFFDD6600),
-                        blurRadius: 20,
-                        spreadRadius: 1,
-                      ),
-                      BoxShadow(
-                        color: Color(0x22FF8800),
-                        blurRadius: 30,
-                        spreadRadius: 8,
-                      ),
-                    ];
-                    break;
-                  default: // blue
-                    w = 6;
-                    h = 44;
-                    br = BorderRadius.circular(3);
-                    grad = const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFF80D4FF),
-                        Color(0xFF007FFF),
-                        Color(0xFF0040CC),
-                        Color(0x000040CC),
-                      ],
-                      stops: [0.0, 0.5, 0.75, 1.0],
-                    );
-                    shadows = [
-                      BoxShadow(
-                        color: Color(0xFF00AAFF),
-                        blurRadius: 12,
-                        spreadRadius: 2,
-                      ),
-                      BoxShadow(
-                        color: Color(0xFF0066FF),
-                        blurRadius: 22,
-                        spreadRadius: 1,
-                      ),
-                      BoxShadow(
-                        color: Color(0x220088FF),
-                        blurRadius: 35,
-                        spreadRadius: 10,
-                      ),
-                    ];
-                }
-                return Positioned(
-                  top: screenH * bullet.yPosition,
-                  left: screenW * bullet.xPosition - w / 2,
-                  child: Container(
-                    width: w,
-                    height: h,
-                    decoration: BoxDecoration(
-                      borderRadius: br,
-                      gradient: grad,
-                      boxShadow: shadows,
-                    ),
-                  ),
-                );
-              }),
-              // === ROCKET EXPLOSIONS ===
-              ..._rockExplosions.map((exp) {
-                return _RocketExplosionWidget(
-                  key: ValueKey(exp['id']),
-                  exp: exp,
-                );
-              }),
+              // Bullets are drawn by the VFX layer (glowing plasma bolts).
               // === ROCKETS ===
               ..._rockets.map((rocket) {
                 return Positioned(
@@ -983,7 +759,33 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   formation: _enemyFormation!,
                   screenWidth: screenW,
                   screenHeight: screenH,
+                  drawEnemyBullets: false,
                 ),
+              // Glow + particles above sprites: plasma bolts, explosions,
+              // sparks, smoke trails, enemy bullets
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: VfxPainter(_vfx, under: false),
+                    ),
+                  ),
+                ),
+              ),
+              // Cinematic vignette: darker edges, more contrast and depth
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        radius: 1.05,
+                        colors: [Color(0x00000000), Color(0x8C01030C)],
+                        stops: [0.55, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               // floating texts for collected rewards / damage numbers — on top of boss
               ..._floatingTexts.map(
                 (ft) => _AnimatedDamageText(key: ValueKey(ft.id), ft: ft),
@@ -1533,181 +1335,6 @@ class _AnimatedDamageTextState extends State<_AnimatedDamageText>
           ),
         );
       },
-    );
-  }
-}
-
-/// Pod egzoz partiküllerini çizen CustomPainter
-class _ExhaustPainter extends CustomPainter {
-  final List<_ExhaustParticle> particles;
-  _ExhaustPainter(this.particles);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (final p in particles) {
-      final alpha = (p.life * 180).toInt().clamp(0, 180);
-      final mainPaint = Paint()..color = p.color.withAlpha(alpha);
-      canvas.drawCircle(Offset(p.x, p.y), p.size * p.life, mainPaint);
-      // Soft glow (no blur, just larger circle with low alpha)
-      final glowPaint = Paint()
-        ..color = p.color.withAlpha((alpha * 0.15).toInt());
-      canvas.drawCircle(Offset(p.x, p.y), p.size * p.life * 2.5, glowPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ExhaustPainter oldDelegate) => true;
-}
-
-/// Pod egzoz partikülü veri modeli
-class _ExhaustParticle {
-  double x, y;
-  double life;
-  final double maxLife;
-  final double size;
-  final Color color;
-  _ExhaustParticle({
-    required this.x,
-    required this.y,
-    required this.life,
-    required this.maxLife,
-    required this.size,
-    required this.color,
-  });
-}
-
-/// Gelişmiş roket patlaması: çok katmanlı efekt
-class _RocketExplosionWidget extends StatefulWidget {
-  final Map<String, dynamic> exp;
-  const _RocketExplosionWidget({super.key, required this.exp});
-
-  @override
-  State<_RocketExplosionWidget> createState() => _RocketExplosionWidgetState();
-}
-
-class _RocketExplosionWidgetState extends State<_RocketExplosionWidget>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _flashFade;
-  late final Animation<double> _ringScale;
-  late final Animation<double> _ringFade;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    )..forward();
-
-    _flashFade = Tween<double>(
-      begin: 1.0,
-      end: 0.0,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: const Interval(0.0, 0.25)));
-
-    _ringScale = Tween<double>(
-      begin: 0.5,
-      end: 2.0,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: const Interval(0.0, 0.6)));
-
-    _ringFade = Tween<double>(
-      begin: 0.8,
-      end: 0.0,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: const Interval(0.1, 0.7)));
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final screenW = MediaQuery.of(context).size.width;
-    final screenH = MediaQuery.of(context).size.height;
-    final x = widget.exp['x'] as double;
-    final y = widget.exp['y'] as double;
-
-    return Positioned(
-      top: screenH * y - 80,
-      left: screenW * x - 80,
-      child: AnimatedBuilder(
-        animation: _ctrl,
-        builder: (_, __) {
-          return SizedBox(
-            width: 160,
-            height: 160,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                // 1) Expanding ring
-                Transform.scale(
-                  scale: _ringScale.value,
-                  child: Opacity(
-                    opacity: _ringFade.value,
-                    child: Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.orangeAccent.withValues(alpha: 0.8),
-                          width: 3,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // 2) Second ring (outer, faster)
-                Transform.scale(
-                  scale: _ringScale.value * 1.3,
-                  child: Opacity(
-                    opacity: (_ringFade.value * 0.5).clamp(0.0, 1.0),
-                    child: Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.yellowAccent.withValues(alpha: 0.5),
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // 3) Core flash
-                Opacity(
-                  opacity: _flashFade.value,
-                  child: Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          Colors.white,
-                          Colors.yellowAccent.withValues(alpha: 0.8),
-                          Colors.orangeAccent.withValues(alpha: 0.3),
-                          Colors.transparent,
-                        ],
-                        stops: const [0.0, 0.3, 0.6, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-                // 4) Explosion GIF
-                Image.asset(
-                  'assets/images/effects/explosion-obj.gif',
-                  width: 120,
-                  height: 120,
-                ),
-              ],
-            ),
-          );
-        },
-      ),
     );
   }
 }

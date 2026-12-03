@@ -66,6 +66,9 @@ extension _GameScreenBossExt on _GameScreenState {
   // Ekrandaki tüm nesneleri patlat ve temizle
   void _explodeAndClearAllObjects() {
     for (final o in _fallingObjects) {
+      if (o.yPosition > -0.1 && o.yPosition < 1.0) {
+        _explodeObject(o, scale: 0.9);
+      }
       try {
         spawnShatterOverlay(
           context,
@@ -82,7 +85,6 @@ extension _GameScreenBossExt on _GameScreenState {
       _bullets.clear();
       _rockets.clear();
       _rocketExplosions.clear();
-      _exhaustParticles.clear();
     });
   }
 
@@ -395,8 +397,6 @@ extension _GameScreenBossExt on _GameScreenState {
     final double bossTop = _bossY * screenH + hpBarH;
     final double bossRight = bossLeft + _GameScreenState._bossWidth;
     final double bossBottom = bossTop + _GameScreenState._bossHeight;
-    final double bossCenterX = bossLeft + _GameScreenState._bossWidth / 2;
-    final double bossCenterY = bossTop + _GameScreenState._bossHeight / 2;
 
     for (final bullet in _bullets) {
       final double bulletX = bullet.xPosition * screenW;
@@ -407,6 +407,8 @@ extension _GameScreenBossExt on _GameScreenState {
           bulletY <= bossBottom) {
         bulletsToRemove.add(bullet);
         bossWasHit = true;
+        _vfx.hit(Offset(bulletX, bulletY), _bulletColor(bullet.type));
+        _vfx.explosion(Offset(bulletX, bulletY), scale: 0.35);
         _bossHP = max(0, _bossHP - bullet.damage);
         // Mermi boss'a isabet hasarını göster
         _showFloatingText(
@@ -420,9 +422,7 @@ extension _GameScreenBossExt on _GameScreenState {
     _bullets.removeWhere((b) => bulletsToRemove.contains(b));
     if (bossWasHit) {
       _triggerBossHitFlash();
-      // Mermi boss'un içinde patlıyor – boss merkezinde efekt göster
-      _spawnRockExplosion(bossCenterX / screenW, bossCenterY / screenH);
-      _shakeScreen(6.0);
+      _shakeScreen(3.0);
     }
   }
 }
