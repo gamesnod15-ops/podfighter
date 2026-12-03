@@ -17,7 +17,8 @@ import 'services/storage_service.dart';
 import 'screens/game/game_screen.dart';
 import 'screens/profile/pod_fleet_screen.dart';
 import 'screens/quests/sector_journey_screen.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, kReleaseMode, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart' show SystemChrome, SystemUiMode;
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -31,8 +32,10 @@ Future<void> main() async {
   } catch (_) {}
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
 
-  // In-app update kontrolü (sadece Android)
-  if (!kIsWeb) {
+  // In-app update kontrolü: sadece Play Store'dan kurulan release sürümde
+  // anlamlı. Debug/emülatör kurulumlarında atlanır; hata olursa oyuncuya
+  // gösterilmez, oyun normal şekilde açılır.
+  if (kReleaseMode && defaultTargetPlatform == TargetPlatform.android) {
     try {
       final updateInfo = await InAppUpdate.checkForUpdate();
       if (updateInfo.updateAvailability == UpdateAvailability.updateAvailable) {
@@ -40,30 +43,7 @@ Future<void> main() async {
         await InAppUpdate.performImmediateUpdate();
       }
     } catch (e) {
-      // Hata olursa kullanıcıya göster
-      runApp(
-        MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: AlertDialog(
-                title: Text('Güncelleme Hatası'),
-                content: Text(
-                  'Güncelleme kontrolü sırasında bir hata oluştu:\n\n'
-                  '${e.toString()}',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () =>
-                        runApp(PodFighterApp(isFirstLaunch: false)),
-                    child: Text('Devam Et'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-      return;
+      debugPrint('In-app update kontrolü başarısız: $e');
     }
   }
 
