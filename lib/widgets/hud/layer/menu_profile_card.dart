@@ -193,6 +193,8 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
   static const _rim = Color(0xFF2A5788);
   static const double _w = 941;
   static const double _h = 1672;
+  static const double _l = 44;
+  static const double _cw = 853;
 
   BoxDecoration _glassBox({
     double radius = 18,
@@ -215,6 +217,8 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
   Widget _box(double l, double t, double w, double h, Widget child) =>
       Positioned(left: l, top: t, width: w, height: h, child: child);
 
+  double _tabsTop = 313;
+
   Widget _profileTab({
     required double left,
     required double width,
@@ -225,7 +229,7 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
   }) {
     return _box(
       left,
-      313,
+      _tabsTop,
       width,
       84,
       GestureDetector(
@@ -312,11 +316,23 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
     final s = math.min(size.width / _w, avail / _h);
     final extra = math.max(0.0, avail / s - _h);
     final canvasH = _h + extra;
-    // Spare height: a little above the pool panel, most into the panel
-    // itself (more avatar rows visible), the rest above the save button.
-    final poolTop = 883 + extra * 0.1;
-    final poolH = 475.0;
-    final saveTop = 1412 + extra * 0.22;
+    // One vertical flow with equal gaps between blocks; every block shares
+    // the same left/right edges (_l .. _l + _cw).
+    final rows = (_avatarOptions.length / 3).ceil().clamp(1, 3);
+    const tileH = (_cw - 30 - 22 - 2 * 22) / 3 * 163 / 184;
+    final poolH = 72.0 + 28 + rows * tileH + (rows - 1) * 20 + 26;
+    const blocks = 88.0 + 84 + 84 + 256 + 134 + 94; // + pool
+    const platformH = 250.0;
+    final free = canvasH - 28 - blocks - poolH - platformH;
+    final gap = math.max(18.0, free / 6.6);
+    const hdrTop = 28.0;
+    final descTop = hdrTop + 88 + gap * 0.6;
+    final tabsTop = descTop + 84 + gap * 0.6;
+    final cardTop = tabsTop + 84 + gap;
+    final nameTop = cardTop + 256 + gap;
+    final poolTop = nameTop + 134 + gap;
+    final saveTop = poolTop + poolH + gap * 1.4;
+    _tabsTop = tabsTop;
 
     return Scaffold(
       backgroundColor: const Color(0xFF050B17),
@@ -360,8 +376,8 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                     Positioned(
                       left: 160,
                       width: 620,
-                      bottom: -30,
-                      height: 200,
+                      bottom: -40,
+                      height: platformH + 40,
                       child: IgnorePointer(
                         child: Image.asset(
                           'assets/images/hangar/platform.png',
@@ -371,8 +387,8 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                     ),
                     // Header plate
                     _box(
-                      52,
-                      84,
+                      _l,
+                      hdrTop,
                       470,
                       88,
                       Container(
@@ -400,10 +416,10 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                     ),
                     // Close
                     _box(
-                      806,
+                      _l + _cw - 88,
+                      hdrTop,
                       88,
-                      82,
-                      78,
+                      88,
                       GestureDetector(
                         onTap: _saving
                             ? null
@@ -423,9 +439,9 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                     ),
                     // Description
                     _box(
-                      90,
-                      196,
-                      761,
+                      _l,
+                      descTop,
+                      _cw,
                       84,
                       Text(
                         'Skin Collection ekranında açtığın podları burada avatar olarak kullanabilirsin.',
@@ -439,8 +455,8 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                     ),
                     // Tabs
                     _profileTab(
-                      left: 42,
-                      width: 312,
+                      left: _l,
+                      width: 304,
                       label: 'Skin Collection',
                       icon: Icons.collections_rounded,
                       active: true,
@@ -449,8 +465,8 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                           : _openCollection,
                     ),
                     _profileTab(
-                      left: 366,
-                      width: 276,
+                      left: _l + 304 + 14,
+                      width: 270,
                       label: 'Pod Filosu',
                       icon: Icons.rocket_launch_rounded,
                       onTap: widget.onOpenFleet == null || _saving
@@ -458,8 +474,8 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                           : _openFleet,
                     ),
                     _profileTab(
-                      left: 654,
-                      width: 246,
+                      left: _l + 304 + 14 + 270 + 14,
+                      width: _cw - 304 - 14 - 270 - 14,
                       label: 'Bilgi',
                       icon: Icons.info_outline_rounded,
                       onTap: widget.onOpenStoryInfo == null || _saving
@@ -468,9 +484,9 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                     ),
                     // Profile card
                     _box(
-                      48,
-                      430,
-                      845,
+                      _l,
+                      cardTop,
+                      _cw,
                       256,
                       Container(
                         decoration: _glassBox(
@@ -482,8 +498,8 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                     ),
                     // Avatar portrait with glowing ring
                     _box(
-                      101,
-                      455,
+                      _l + 50,
+                      cardTop + 26,
                       204,
                       204,
                       Container(
@@ -508,8 +524,8 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                       ),
                     ),
                     _box(
-                      345,
-                      463,
+                      _l + 296,
+                      cardTop + 33,
                       230,
                       56,
                       FittedBox(
@@ -526,15 +542,15 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                       ),
                     ),
                     _box(
-                      585,
-                      466,
+                      _l + 536,
+                      cardTop + 36,
                       50,
                       48,
                       _pencil(() => _nameFocus.requestFocus()),
                     ),
                     _box(
-                      347,
-                      518,
+                      _l + 298,
+                      cardTop + 88,
                       400,
                       42,
                       Text(
@@ -547,16 +563,22 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                       ),
                     ),
                     _box(
-                      347,
-                      572,
+                      _l + 298,
+                      cardTop + 142,
                       180,
                       62,
                       _chip('LVL', '${widget.profile.level}', _cyan),
                     ),
-                    _box(552, 584, 2, 40, Container(color: Colors.white24)),
                     _box(
-                      580,
-                      572,
+                      _l + 503,
+                      cardTop + 153,
+                      2,
+                      40,
+                      Container(color: Colors.white24),
+                    ),
+                    _box(
+                      _l + 531,
+                      cardTop + 142,
                       200,
                       62,
                       _chip(
@@ -567,8 +589,8 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                     ),
                     // Pilot name
                     _box(
-                      62,
-                      714,
+                      _l + 10,
+                      nameTop,
                       400,
                       48,
                       const Row(
@@ -591,9 +613,9 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                       ),
                     ),
                     _box(
-                      62,
-                      770,
-                      818,
+                      _l,
+                      nameTop + 58,
+                      _cw,
                       76,
                       Container(
                         decoration: _glassBox(radius: 16),
@@ -635,9 +657,9 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                     ),
                     // Avatar pool
                     _box(
-                      44,
+                      _l,
                       poolTop,
-                      854,
+                      _cw,
                       poolH,
                       Container(
                         decoration: _glassBox(radius: 26),
@@ -702,7 +724,7 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                                 itemCount: _avatarOptions.length,
                                 gridDelegate:
                                     const SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: 4,
+                                      crossAxisCount: 3,
                                       crossAxisSpacing: 22,
                                       mainAxisSpacing: 20,
                                       childAspectRatio: 184 / 163,
@@ -759,10 +781,10 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                                             ),
                                             child: Column(
                                               children: [
-                                                const SizedBox(height: 12),
+                                                const SizedBox(height: 22),
                                                 SizedBox(
-                                                  width: 92,
-                                                  height: 92,
+                                                  width: 128,
+                                                  height: 128,
                                                   child: Image.asset(
                                                     PilotAvatars.helmetFor(
                                                       option.id,
@@ -770,7 +792,7 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                                                     fit: BoxFit.contain,
                                                   ),
                                                 ),
-                                                const SizedBox(height: 10),
+                                                const SizedBox(height: 12),
                                                 Padding(
                                                   padding:
                                                       const EdgeInsets.symmetric(
@@ -790,7 +812,7 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                                                                 0xFFFFC93C,
                                                               )
                                                             : Colors.white,
-                                                        fontSize: 23,
+                                                        fontSize: 27,
                                                         fontWeight:
                                                             FontWeight.w700,
                                                       ),
@@ -835,9 +857,9 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
                     ),
                     // Save
                     _box(
-                      75,
+                      _l + 20,
                       saveTop,
-                      791,
+                      _cw - 40,
                       94,
                       GestureDetector(
                         onTap: _saving ? null : _save,
