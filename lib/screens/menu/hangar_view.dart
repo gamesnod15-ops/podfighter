@@ -126,6 +126,9 @@ class _HangarViewState extends State<HangarView>
     super.dispose();
   }
 
+  /// Extra vertical space (design units) inserted above the name plate.
+  double _lowerShift = 0;
+
   /// Seconds since the controller started (wraps every 60 s).
   double get _t => _anim.value * 60;
 
@@ -135,9 +138,16 @@ class _HangarViewState extends State<HangarView>
     final size = mq.size;
     final h = size.height - mq.padding.top - mq.padding.bottom;
     // One 941 x 1672 design canvas (the mock-up), scaled to fit.
+    // One 941-wide design canvas (the mock-up), scaled to the screen width.
+    // On tall phones the spare height is shared out between the sections so
+    // the layout fills the screen instead of leaving empty bands.
     final s = math.min(size.width / _designW, h / _designH);
+    final extra = math.max(0.0, h / s - _designH);
+    final midShift = extra * 0.38;
+    _lowerShift = extra * 0.32;
+    final canvasH = _designH + extra;
     final cw = _designW * s;
-    final ch = _designH * s;
+    final ch = canvasH * s;
     final left = (size.width - cw) / 2;
     final top = mq.padding.top + (h - ch) / 2;
 
@@ -152,10 +162,11 @@ class _HangarViewState extends State<HangarView>
     return Stack(
       children: [
         const Positioned.fill(child: ColoredBox(color: Color(0xFF050B17))),
-        // Background art: the mock-up scene, extended 400 units above/below.
+        // Background art: the mock-up scene (extended 400 units above/below),
+        // aligned with the ship stage.
         Positioned(
           left: left,
-          top: top - _bgExt * s,
+          top: top + (midShift - _bgExt) * s,
           width: cw,
           height: (_designH + 2 * _bgExt) * s,
           child: Image.asset(
@@ -173,13 +184,17 @@ class _HangarViewState extends State<HangarView>
             fit: BoxFit.fill,
             child: SizedBox(
               width: _designW,
-              height: _designH,
+              height: canvasH,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
                   group(0, _topH, _buildTop()),
-                  group(_midY, _midH, _buildMiddle()),
-                  group(_designH - _navH, _navH, _buildNav()),
+                  group(
+                    _midY + midShift,
+                    _midH + _lowerShift,
+                    _buildMiddle(),
+                  ),
+                  group(canvasH - _navH, _navH, _buildNav()),
                 ],
               ),
             ),
@@ -292,9 +307,25 @@ class _HangarViewState extends State<HangarView>
           ),
         ),
         // Tabs
-        _tab(left: 112, asset: 'tab_profile.png', onTap: widget.onProfile),
-        _tab(left: 382, asset: 'tab_fleet.png', onTap: widget.onFleet),
-        _tab(left: 648, asset: 'tab_hangar.png', onTap: null, active: true),
+        _tab(
+          left: 88,
+          label: 'Profil',
+          icon: Icons.person_outline_rounded,
+          onTap: widget.onProfile,
+        ),
+        _tab(
+          left: 340,
+          label: 'Filo',
+          icon: Icons.view_in_ar_outlined,
+          onTap: widget.onFleet,
+        ),
+        _tab(
+          left: 592,
+          label: 'Hangar',
+          icon: Icons.rocket_launch_rounded,
+          onTap: null,
+          active: true,
+        ),
       ],
     );
   }
@@ -400,18 +431,50 @@ class _HangarViewState extends State<HangarView>
 
   Widget _tab({
     required double left,
-    required String asset,
+    required String label,
+    required IconData icon,
     required VoidCallback? onTap,
     bool active = false,
   }) {
+    final fg = active ? Colors.white : const Color(0xFFD5E4F7);
+    final iconColor = active ? const Color(0xFF6FD8FF) : const Color(0xFFB9D3F0);
     return Positioned(
       left: left,
-      top: active ? 154 : 158,
-      width: active ? 186 : 176,
-      height: active ? 112 : 104,
+      top: 172,
+      width: 262,
+      height: 86,
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Image.asset('$_a$asset', fit: BoxFit.contain),
+        child: CustomPaint(
+          painter: _TabPainter(active: active),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 40,
+                  color: iconColor,
+                  shadows: active
+                      ? const [Shadow(color: Color(0xCC39B8FF), blurRadius: 12)]
+                      : null,
+                ),
+                const SizedBox(width: 18),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 27,
+                    fontWeight: FontWeight.w700,
+                    shadows: const [Shadow(color: Colors.black54, blurRadius: 4)],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -501,7 +564,7 @@ class _HangarViewState extends State<HangarView>
         Positioned(
           left: 0,
           right: 0,
-          top: 494,
+          top: 494 + _lowerShift,
           height: 84,
           child: _namePlate(),
         ),
@@ -509,7 +572,7 @@ class _HangarViewState extends State<HangarView>
         Positioned(
           left: 150,
           right: 150,
-          top: 578,
+          top: 578 + _lowerShift,
           child: Text(
             widget.podDescription,
             textAlign: TextAlign.center,
@@ -525,14 +588,14 @@ class _HangarViewState extends State<HangarView>
         Positioned(
           left: 52,
           width: 837,
-          top: 648,
+          top: 648 + _lowerShift,
           height: 330,
           child: _statsPanel(),
         ),
         // Shield
         Positioned(
           left: 46,
-          top: 1022,
+          top: 1022 + _lowerShift,
           width: 110,
           height: 110,
           child: _shieldButton(),
@@ -540,7 +603,7 @@ class _HangarViewState extends State<HangarView>
         // Start
         Positioned(
           left: 470 - 275,
-          top: 1006,
+          top: 1006 + _lowerShift,
           width: 550,
           height: 130,
           child: GestureDetector(
@@ -959,4 +1022,74 @@ class _HangarViewState extends State<HangarView>
     if (v >= 10000) return '${(v / 1000).toStringAsFixed(1)}K';
     return '$v';
   }
+}
+
+
+/// Slanted tab shape from the mock-up: dark glass, thin blue rim; the active
+/// tab glows and carries a small light bar under it.
+class _TabPainter extends CustomPainter {
+  const _TabPainter({required this.active});
+  final bool active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const skew = 22.0;
+    final h = size.height - 10;
+    final r = 10.0;
+    final path = Path()
+      ..moveTo(skew + r, 0)
+      ..lineTo(size.width - r, 0)
+      ..quadraticBezierTo(size.width, 0, size.width - 3, r)
+      ..lineTo(size.width - skew + 3, h - r)
+      ..quadraticBezierTo(size.width - skew, h, size.width - skew - r, h)
+      ..lineTo(r, h)
+      ..quadraticBezierTo(0, h, 3, h - r)
+      ..lineTo(skew - 3, r)
+      ..quadraticBezierTo(skew, 0, skew + r, 0)
+      ..close();
+    final rect = Rect.fromLTWH(0, 0, size.width, h);
+    if (active) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0x6630A8FF)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 14),
+      );
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: active
+              ? const [Color(0xF01B5A9C), Color(0xF00C2B55)]
+              : const [Color(0xD9183052), Color(0xD90B1A33)],
+        ).createShader(rect),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = active ? 3 : 2
+        ..color = active ? const Color(0xFF4CC6FF) : const Color(0xFF2A4C78),
+    );
+    if (active) {
+      final cx = size.width / 2 - skew / 2;
+      final bar = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(cx, h + 3), width: 70, height: 6),
+        const Radius.circular(3),
+      );
+      canvas.drawRRect(
+        bar,
+        Paint()
+          ..color = const Color(0xAA39B8FF)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+      );
+      canvas.drawRRect(bar, Paint()..color = const Color(0xFF7FE0FF));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TabPainter old) => old.active != active;
 }
