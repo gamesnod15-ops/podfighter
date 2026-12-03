@@ -300,6 +300,7 @@ class _ChestShopSectionState extends State<ChestShopSection>
         // Daily Free Chest
         _ChestRow(
           rowAsset: '$_dir/row_blank_daily.png',
+          accent: const Color(0xFF46F08C),
           chestAsset: '$_dir/chest_daily.png',
           title: l.chest_free_title,
           subtitle: l.chest_free_subtitle,
@@ -326,6 +327,7 @@ class _ChestShopSectionState extends State<ChestShopSection>
         // Ad Chest
         _ChestRow(
           rowAsset: '$_dir/row_blank_ad.png',
+          accent: const Color(0xFF3FA9FF),
           chestAsset: '$_dir/chest_ad.png',
           title: l.chest_ad_title,
           subtitle: l.chest_ad_subtitle,
@@ -349,6 +351,7 @@ class _ChestShopSectionState extends State<ChestShopSection>
         // Coin Chest
         _ChestRow(
           rowAsset: '$_dir/row_blank_coin.png',
+          accent: const Color(0xFFC46BFF),
           chestAsset: '$_dir/chest_coin.png',
           title: l.chest_coin_title,
           subtitle: l.chest_coin_subtitle,
@@ -368,6 +371,7 @@ class _ChestShopSectionState extends State<ChestShopSection>
         // Premium Chest
         _ChestRow(
           rowAsset: '$_dir/row_blank_premium.png',
+          accent: const Color(0xFFFFB63A),
           chestAsset: '$_dir/chest_premium.png',
           title: l.chest_premium_title,
           subtitle: l.chest_premium_subtitle,
@@ -396,13 +400,14 @@ class _ChestShopSectionState extends State<ChestShopSection>
   }
 
   static const String _dir = 'assets/images/chests';
-  static const double _rowGap = 10;
+  static const double _rowGap = 9;
 }
 
-/// One chest offer row, drawn on the row_blank_* artwork.
-/// Proportions follow the 670x125 design rows.
+/// One chest offer row: row_blank_* artwork plus a glowing stroke,
+/// a soft color sweep, corner stripes and a lit chest, like the design.
 class _ChestRow extends StatelessWidget {
   final String rowAsset;
+  final Color accent;
   final String chestAsset;
   final String title;
   final String subtitle;
@@ -411,6 +416,7 @@ class _ChestRow extends StatelessWidget {
 
   const _ChestRow({
     required this.rowAsset,
+    required this.accent,
     required this.chestAsset,
     required this.title,
     required this.subtitle,
@@ -422,104 +428,222 @@ class _ChestRow extends StatelessWidget {
     Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
   ];
 
+  // Slightly brighter, more saturated chest art.
+  static const ColorFilter _chestBoost = ColorFilter.matrix(<double>[
+    1.18, 0, 0, 0, 8, //
+    0, 1.18, 0, 0, 8, //
+    0, 0, 1.18, 0, 8, //
+    0, 0, 0, 1, 0,
+  ]);
+
   @override
   Widget build(BuildContext context) {
+    const radius = 14.0;
     return LayoutBuilder(
       builder: (context, c) {
         final w = c.maxWidth;
-        final h = (w * 0.215).clamp(70.0, 92.0);
-        return SizedBox(
+        final h = (w * 0.205).clamp(64.0, 82.0);
+        return Container(
           height: h,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: Image.asset(rowAsset, fit: BoxFit.fill),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: accent.withValues(alpha: 0.95), width: 1.4),
+            boxShadow: [
+              BoxShadow(
+                color: accent.withValues(alpha: 0.45),
+                blurRadius: 9,
               ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(w * 0.018, 0, w * 0.024, 0),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: h * 1.08,
-                      height: h * 0.86,
-                      child: Image.asset(chestAsset, fit: BoxFit.contain),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius - 1),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Image.asset(rowAsset, fit: BoxFit.fill),
+                ),
+                // Color sweep: lit from the left, darker toward the button.
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [
+                          accent.withValues(alpha: 0.30),
+                          accent.withValues(alpha: 0.08),
+                          Colors.black.withValues(alpha: 0.10),
+                        ],
+                        stops: const [0.0, 0.55, 1.0],
+                      ),
                     ),
-                    SizedBox(width: w * 0.02),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                shadows: _textShadow,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontSize: 11,
-                              shadows: _textShadow,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              Image.asset(
-                                'assets/images/chests/icon_gold.png',
-                                width: 15,
-                                height: 15,
-                              ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    rewardText,
-                                    maxLines: 1,
-                                    style: const TextStyle(
-                                      color: Color(0xFFFFD54A),
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w800,
-                                      shadows: _textShadow,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                  ),
+                ),
+                // Inner top highlight.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: h * 0.45,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.10),
+                          Colors.white.withValues(alpha: 0.0),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    SizedBox(
-                      width: w * 0.31,
-                      height: (h * 0.5).clamp(36.0, 44.0),
-                      child: button,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                Positioned(
+                  right: 6,
+                  bottom: 3,
+                  width: w * 0.16,
+                  height: 9,
+                  child: CustomPaint(painter: _StripePainter(accent)),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(w * 0.025, 0, w * 0.03, 0),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: h * 1.0,
+                        height: h,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: h * 0.95,
+                              height: h * 0.8,
+                              decoration: BoxDecoration(
+                                gradient: RadialGradient(
+                                  colors: [
+                                    accent.withValues(alpha: 0.55),
+                                    accent.withValues(alpha: 0.0),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            ColorFiltered(
+                              colorFilter: _chestBoost,
+                              child: Image.asset(
+                                chestAsset,
+                                width: h * 0.92,
+                                height: h * 0.74,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(width: w * 0.025),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  shadows: _textShadow,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                subtitle,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontSize: 10,
+                                  shadows: _textShadow,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Image.asset(
+                                  'assets/images/chests/icon_gold.png',
+                                  width: 14,
+                                  height: 14,
+                                ),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      rewardText,
+                                      maxLines: 1,
+                                      style: const TextStyle(
+                                        color: Color(0xFFFFD54A),
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        shadows: _textShadow,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      SizedBox(
+                        width: w * 0.32,
+                        height: (h * 0.48).clamp(32.0, 38.0),
+                        child: button,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
+}
+
+/// Diagonal accent stripes in the row's bottom-right corner.
+class _StripePainter extends CustomPainter {
+  final Color color;
+  _StripePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color.withValues(alpha: 0.35);
+    const gap = 7.0;
+    const band = 4.0;
+    for (double x = 0; x < size.width; x += gap) {
+      final path = Path()
+        ..moveTo(x + size.height, 0)
+        ..lineTo(x + size.height + band, 0)
+        ..lineTo(x + band, size.height)
+        ..lineTo(x, size.height)
+        ..close();
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _StripePainter old) => old.color != color;
 }
 
 /// Image-backed chest action button with a small press animation.
@@ -581,7 +705,7 @@ class _ChestButtonState extends State<_ChestButton> {
           children: [
             Image.asset(widget.asset, fit: BoxFit.fill),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Row(

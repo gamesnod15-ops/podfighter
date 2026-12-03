@@ -517,13 +517,13 @@ class _ChestPromoDialog extends StatelessWidget {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.82,
         ),
-        padding: const EdgeInsets.fromLTRB(16, 22, 16, 20),
+        padding: const EdgeInsets.fromLTRB(20, 26, 20, 24),
         decoration: const BoxDecoration(
           image: DecorationImage(
             image: AssetImage('$_dir/panel.png'),
-            // 9-slice: keep the glowing corners crisp, stretch the middle.
-            centerSlice: Rect.fromLTRB(80, 110, 421, 590),
-            scale: 1.6,
+            // Plain fill: a centerSlice frame was painted narrower than the
+            // dialog, so the rows spilled past its right edge.
+            fit: BoxFit.fill,
           ),
         ),
         child: Column(
@@ -534,13 +534,33 @@ class _ChestPromoDialog extends StatelessWidget {
               padding: const EdgeInsets.only(left: 2),
               child: Row(
                 children: [
-                  Image.asset(
-                    '$_dir/chest_header_chest.png',
-                    width: 54,
-                    height: 44,
-                    fit: BoxFit.contain,
+                  Container(
+                    width: 52,
+                    height: 52,
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF16345C), Color(0xFF0B1A33)],
+                      ),
+                      border: Border.all(
+                        color: const Color(0xFF3FA9FF).withValues(alpha: 0.6),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF3FA9FF).withValues(alpha: 0.3),
+                          blurRadius: 10,
+                        ),
+                      ],
+                    ),
+                    child: Image.asset(
+                      '$_dir/chest_header_chest.png',
+                      fit: BoxFit.contain,
+                    ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,8 +581,8 @@ class _ChestPromoDialog extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: Color(0xD9FFFFFF),
-                            fontSize: 11.5,
+                            color: Color(0xFF8FC8FF),
+                            fontSize: 11,
                           ),
                         ),
                       ],
@@ -583,12 +603,25 @@ class _ChestPromoDialog extends StatelessWidget {
 
             const SizedBox(height: 14),
 
-            // ChestShopSection embedded
+            // ChestShopSection embedded in a recessed content well
             Flexible(
-              child: SingleChildScrollView(
-                child: ChestShopSection(
-                  coinSystem: coinSystem,
-                  onCoinsChanged: onCoinsChanged,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF050D1E).withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFF3FA9FF).withValues(alpha: 0.18),
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(10),
+                    child: ChestShopSection(
+                      coinSystem: coinSystem,
+                      onCoinsChanged: onCoinsChanged,
+                    ),
+                  ),
                 ),
               ),
             ),
