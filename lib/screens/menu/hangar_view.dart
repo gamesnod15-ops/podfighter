@@ -533,7 +533,7 @@ class _HangarViewState extends State<HangarView>
             final bob = math.sin(_t * 1.6) * 14;
             return Positioned(
               left: 470 - 210,
-              top: -10 + bob,
+              top: -70 + bob,
               width: 420,
               height: 420,
               child: widget.podAsset == null
@@ -553,7 +553,7 @@ class _HangarViewState extends State<HangarView>
         if (widget.canCyclePods) ...[
           Positioned(
             left: 74,
-            top: 205,
+            top: 145,
             width: 64,
             height: 68,
             child: GestureDetector(
@@ -563,7 +563,7 @@ class _HangarViewState extends State<HangarView>
           ),
           Positioned(
             left: 803,
-            top: 205,
+            top: 145,
             width: 64,
             height: 68,
             child: GestureDetector(
@@ -609,7 +609,7 @@ class _HangarViewState extends State<HangarView>
           animation: _anim,
           builder: (context, child) => Positioned(
             left: 498,
-            top: -18 + math.sin(_t * 1.6) * 14,
+            top: -78 + math.sin(_t * 1.6) * 14,
             width: 104,
             height: 104,
             child: child!,
