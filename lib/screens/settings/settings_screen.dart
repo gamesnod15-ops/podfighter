@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -249,6 +250,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF050B17),
       body: Stack(
+        fit: StackFit.expand,
         children: [
           Positioned.fill(
             child: Image.asset(
@@ -285,13 +287,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           SafeArea(
+            top: false,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+              padding: EdgeInsets.fromLTRB(
+                14,
+                math.max(4.0, MediaQuery.of(context).padding.top - 14),
+                14,
+                80,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _header(),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 6),
                   _card([
                     _sliderRow(
                       icon: Icons.music_note_rounded,
@@ -316,7 +324,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       },
                     ),
                   ]),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   _card([
                     _segmentRow(
                       icon: Icons.desktop_windows_rounded,
@@ -345,7 +353,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onChanged: _s.setScreenShake,
                     ),
                   ]),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   _card([
                     _sliderRow(
                       icon: Icons.my_location_rounded,
@@ -354,7 +362,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onChanged: _s.setSensitivity,
                     ),
                   ]),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   _card([
                     _linkRow(
                       icon: Icons.cloud_upload_outlined,
@@ -372,7 +380,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: _openPrivacy,
                     ),
                   ]),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 12),
                   Center(child: _resetButton()),
                 ],
               ),
@@ -385,7 +393,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _header() {
     return SizedBox(
-      height: 58,
+      height: 46,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -393,7 +401,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Positioned(
             left: 70,
             right: 70,
-            bottom: 4,
+            bottom: 1,
             child: Container(
               height: 2,
               decoration: const BoxDecoration(
@@ -410,15 +418,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Icon(
                 Icons.settings_rounded,
                 color: Color(0xFF6FD8FF),
-                size: 38,
+                size: 28,
                 shadows: [Shadow(color: Color(0xAA2FD3FF), blurRadius: 12)],
               ),
-              SizedBox(width: 16),
+              SizedBox(width: 10),
               Text(
                 'Ayarlar',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 32,
+                  fontSize: 25,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -429,8 +437,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: GestureDetector(
               onTap: () => Navigator.of(context).maybePop(),
               child: Container(
-                width: 54,
-                height: 54,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   color: const Color(0xCC0E2240),
@@ -445,7 +453,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: const Icon(
                   Icons.chevron_left_rounded,
                   color: Color(0xFF6FD8FF),
-                  size: 40,
+                  size: 32,
                 ),
               ),
             ),
@@ -470,9 +478,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children.add(rows[i]);
     }
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -496,11 +504,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     VoidCallback? onTap,
   }) {
     final row = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-      child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+      child: SizedBox(
+        height: 44,
+        child: Row(
         children: [
-          Icon(icon, color: const Color(0xFF6FD8FF), size: 26),
-          const SizedBox(width: 12),
+          Icon(icon, color: const Color(0xFF6FD8FF), size: 21),
+          const SizedBox(width: 10),
           if (labelFlex > 0)
             SizedBox(
               width: labelFlex,
@@ -511,6 +521,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(width: 10),
           Expanded(child: trailing),
         ],
+      ),
       ),
     );
     if (onTap == null) return row;
@@ -523,7 +534,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   static const _labelStyle = TextStyle(
     color: Colors.white,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: FontWeight.w600,
   );
 
@@ -537,13 +548,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return _rowShell(
       icon: icon,
       label: label,
-      labelFlex: label.length > 14 ? 150 : 92,
+      labelFlex: label.length > 14 ? 138 : 84,
       trailing: Row(
         children: [
           Expanded(
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
-                trackHeight: 8,
+                trackHeight: 6,
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
                 activeTrackColor: _cyan,
                 inactiveTrackColor: const Color(0xFF1C3150),
                 thumbColor: Colors.white,
@@ -559,13 +571,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           SizedBox(
-            width: 44,
+            width: 40,
             child: Text(
               '%${(value * 100).round()}',
               textAlign: TextAlign.right,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 15,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -602,9 +614,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return _rowShell(
       icon: icon,
       label: label,
-      labelFlex: 112,
+      labelFlex: 104,
       trailing: Container(
-        height: 40,
+        height: 32,
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
@@ -646,7 +658,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           color: i == selected
                               ? Colors.white
                               : Colors.white.withValues(alpha: 0.85),
-                          fontSize: 14,
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -676,7 +688,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (trailing != null)
             Text(
               trailing,
-              style: const TextStyle(color: Colors.white, fontSize: 15),
+              style: const TextStyle(color: Colors.white, fontSize: 13),
             ),
           const SizedBox(width: 6),
           const Icon(
@@ -693,8 +705,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return GestureDetector(
       onTap: _resetDefaults,
       child: Container(
-        height: 60,
-        padding: const EdgeInsets.symmetric(horizontal: 34),
+        height: 46,
+        padding: const EdgeInsets.symmetric(horizontal: 24),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
           gradient: const LinearGradient(
@@ -710,13 +722,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.restart_alt_rounded, color: Colors.white, size: 30),
-            SizedBox(width: 14),
+            Icon(Icons.restart_alt_rounded, color: Colors.white, size: 22),
+            SizedBox(width: 10),
             Text(
               'Varsayılan Ayarlara Dön',
               style: TextStyle(
                 color: Colors.white,
-                fontSize: 18,
+                fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -818,11 +830,11 @@ class _GlowSwitch extends StatelessWidget {
       onTap: () => onChanged(!value),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        width: 62,
-        height: 34,
+        width: 48,
+        height: 26,
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(13),
           color: value ? const Color(0xFF14C3EA) : const Color(0xFF223652),
           boxShadow: value
               ? const [BoxShadow(color: Color(0x882FD3FF), blurRadius: 10)]
@@ -833,8 +845,8 @@ class _GlowSwitch extends StatelessWidget {
           curve: Curves.easeOut,
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
-            width: 28,
-            height: 28,
+            width: 20,
+            height: 20,
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
               color: Colors.white,
@@ -852,7 +864,7 @@ class _GlowThumb extends SliderComponentShape {
   const _GlowThumb();
 
   @override
-  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(24, 24);
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(20, 20);
 
   @override
   void paint(
@@ -872,12 +884,12 @@ class _GlowThumb extends SliderComponentShape {
     final canvas = context.canvas;
     canvas.drawCircle(
       center,
-      14,
+      11,
       Paint()
         ..color = const Color(0x882FD3FF)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
     );
-    canvas.drawCircle(center, 12, Paint()..color = _cyan);
-    canvas.drawCircle(center, 8.5, Paint()..color = Colors.white);
+    canvas.drawCircle(center, 10, Paint()..color = _cyan);
+    canvas.drawCircle(center, 7, Paint()..color = Colors.white);
   }
 }

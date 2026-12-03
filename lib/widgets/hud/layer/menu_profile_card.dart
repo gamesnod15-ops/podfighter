@@ -307,16 +307,16 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
 
     final mq = MediaQuery.of(context);
     final size = mq.size;
-    final padTop = mq.padding.top * 0.5;
+    final padTop = math.max(4.0, mq.padding.top - 40);
     final avail = size.height - padTop - mq.padding.bottom * 0.5;
     final s = math.min(size.width / _w, avail / _h);
     final extra = math.max(0.0, avail / s - _h);
     final canvasH = _h + extra;
     // Spare height: a little above the pool panel, most into the panel
     // itself (more avatar rows visible), the rest above the save button.
-    final poolTop = 883 + extra * 0.22;
+    final poolTop = 883 + extra * 0.1;
     final poolH = 475.0;
-    final saveTop = 1412 + extra * 0.5;
+    final saveTop = 1412 + extra * 0.22;
 
     return Scaffold(
       backgroundColor: const Color(0xFF050B17),
@@ -328,7 +328,10 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
           Positioned(
             left: 0,
             right: 0,
-            top: -(400 + 330) * size.width / _w,
+            top: math.min(
+              -(400 + 330) * size.width / _w,
+              size.height - 2472 * size.width / _w,
+            ),
             height: 2472 * size.width / _w,
             child: Image.asset(
               'assets/images/hangar/hangar_bg.jpg',
@@ -1471,7 +1474,6 @@ class _ProfileActionButton extends StatelessWidget {
     );
   }
 }
-
 
 String _formatCompactNumber(num value) {
   final absoluteValue = value.abs();

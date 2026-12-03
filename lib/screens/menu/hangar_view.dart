@@ -140,7 +140,7 @@ class _HangarViewState extends State<HangarView>
     final size = mq.size;
     // The game runs immersive, so the insets only cover the camera cut-out:
     // keep half of them as a margin instead of a full empty band.
-    final padTop = mq.padding.top * 0.5;
+    final padTop = math.max(4.0, mq.padding.top - 40);
     final padBottom = mq.padding.bottom * 0.5;
     final h = size.height - padTop - padBottom;
     // One 941 x 1672 design canvas (the mock-up), scaled to fit.
