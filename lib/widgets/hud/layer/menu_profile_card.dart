@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:pod_fighter/models/player_profile.dart';
 import 'package:pod_fighter/models/skin_models.dart';
 import 'package:pod_fighter/services/storage_service.dart';
+import 'package:pod_fighter/screens/menu/hangar_view.dart'
+    show HangarTabPainter;
 
 class MenuProfileAction {
   final String label;
@@ -109,6 +111,7 @@ class PlayerProfileSheet extends StatefulWidget {
 
 class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
   late final TextEditingController _nameController;
+  final FocusNode _nameFocus = FocusNode();
   late String _selectedAvatarId;
   List<PodSkin> _avatarOptions = [podSkinById(defaultPodSkinId)];
   String? _activeSkinId;
@@ -125,6 +128,7 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
   @override
   void dispose() {
     _nameController.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
@@ -187,344 +191,618 @@ class _PlayerProfileSheetState extends State<PlayerProfileSheet> {
     await widget.onOpenStoryInfo!.call();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final previewSkin = podSkinById(_selectedAvatarId);
+  static const _cyan = Color(0xFF39C6FF);
+  static const _rim = Color(0xFF26507E);
 
-    return Container(
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF102547), Color(0xFF081225), Color(0xFF050C18)],
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            20 + MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 52,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: Colors.white24,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
+  BoxDecoration _glassBox({double radius = 18, Color? border}) => BoxDecoration(
+    borderRadius: BorderRadius.circular(radius),
+    gradient: const LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0xD9132C50), Color(0xD90A1A33)],
+    ),
+    border: Border.all(color: border ?? _rim, width: 1.6),
+    boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 12)],
+  );
+
+  Widget _profileTab({
+    required String label,
+    required IconData icon,
+    required VoidCallback? onTap,
+    bool active = false,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          height: 46,
+          child: CustomPaint(
+            painter: HangarTabPainter(active: active, skew: 12),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 6, left: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: active
+                        ? const Color(0xFF8FE3FF)
+                        : const Color(0xFFB9D3F0),
                   ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    const Expanded(
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
                       child: Text(
-                        'Profil Merkezi',
+                        label,
+                        maxLines: 1,
                         style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: _saving
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close, color: Colors.white70),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Skin Collection ekraninda actigin podlari burada avatar olarak kullanabilirsin.',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.72),
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    if (widget.onOpenCollection != null)
-                      _SheetActionButton(
-                        label: 'Skin Collection',
-                        icon: Icons.collections,
-                        onTap: _saving ? null : _openCollection,
-                      ),
-                    if (widget.onOpenFleet != null)
-                      _SheetActionButton(
-                        label: 'Pod Filosu',
-                        icon: Icons.rocket_launch,
-                        onTap: _saving ? null : _openFleet,
-                      ),
-                    if (widget.onOpenStoryInfo != null)
-                      _SheetActionButton(
-                        label: 'Bilgi',
-                        icon: Icons.info_outline,
-                        onTap: _saving ? null : _openStoryInfo,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    color: Colors.white.withValues(alpha: 0.05),
-                    border: Border.all(color: Colors.white10),
-                  ),
-                  child: Row(
-                    children: [
-                      _AvatarOrb(
-                        assetPath: previewSkin.assetPath,
-                        size: 88,
-                        accentColor: const Color(0xFF39D2FF),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _nameController.text.trim().isEmpty
-                                  ? StorageService.defaultPlayerName
-                                  : _nameController.text.trim(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              previewSkin.name,
-                              style: TextStyle(
-                                color: Colors.cyanAccent.withValues(
-                                  alpha: 0.84,
-                                ),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                _ProfileMetricChip(
-                                  label: 'LVL',
-                                  value: '${widget.profile.level}',
-                                  accentColor: const Color(0xFF39D2FF),
-                                ),
-                                _ProfileMetricChip(
-                                  label: 'EXP',
-                                  value: _formatCompactNumber(
-                                    widget.profile.totalExperience,
-                                  ),
-                                  accentColor: const Color(0xFF78FFA6),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Pilot Adi',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _nameController,
-                  enabled: !_saving,
-                  textCapitalization: TextCapitalization.words,
-                  inputFormatters: [LengthLimitingTextInputFormatter(20)],
-                  style: const TextStyle(color: Colors.white),
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'Uzay Pilotu',
-                    hintStyle: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.35),
-                    ),
-                    filled: true,
-                    fillColor: Colors.white.withValues(alpha: 0.05),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide(color: Colors.white10),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide(color: Colors.white10),
-                    ),
-                    focusedBorder: const OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(18)),
-                      borderSide: BorderSide(
-                        color: Color(0xFF39D2FF),
-                        width: 1.4,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Avatar Havuzu',
-                        style: TextStyle(
-                          color: Colors.white,
+                          color: active ? Colors.white : const Color(0xFFD5E4F7),
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                    Text(
-                      '${_avatarOptions.length - 1} koleksiyon avatarin var',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.55),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final crossAxisCount = constraints.maxWidth < 360 ? 3 : 4;
-                    return GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _avatarOptions.length,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: crossAxisCount,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 0.82,
-                      ),
-                      itemBuilder: (context, index) {
-                        final option = _avatarOptions[index];
-                        final isSelected = option.id == _selectedAvatarId;
-                        final isActiveSkin = option.id == _activeSkinId;
-
-                        return GestureDetector(
-                          onTap: _saving
-                              ? null
-                              : () => setState(
-                                  () => _selectedAvatarId = option.id,
-                                ),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(18),
-                              color: isSelected
-                                  ? const Color(
-                                      0xFF39D2FF,
-                                    ).withValues(alpha: 0.12)
-                                  : Colors.white.withValues(alpha: 0.05),
-                              border: Border.all(
-                                color: isSelected
-                                    ? const Color(0xFF39D2FF)
-                                    : Colors.white10,
-                                width: isSelected ? 1.6 : 1,
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                  child: _AvatarOrb(
-                                    assetPath: option.assetPath,
-                                    size: 56,
-                                    accentColor: isSelected
-                                        ? const Color(0xFF39D2FF)
-                                        : const Color(0xFF243F67),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  option.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  isActiveSkin
-                                      ? 'Aktif skin'
-                                      : 'Profil avatari',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: isActiveSkin
-                                        ? const Color(0xFF8DEBFF)
-                                        : Colors.white38,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _saving ? null : _save,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF39D2FF),
-                      foregroundColor: const Color(0xFF03101D),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                    ),
-                    child: _saving
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text(
-                            'Profili Kaydet',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final previewSkin = podSkinById(_selectedAvatarId);
+    final name = _nameController.text.trim().isEmpty
+        ? StorageService.defaultPlayerName
+        : _nameController.text.trim();
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF050B17),
+      resizeToAvoidBottomInset: true,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/hangar/hangar_bg.jpg',
+              fit: BoxFit.cover,
+              alignment: const Alignment(0, -0.35),
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.15),
+                    const Color(0xFF050B17).withValues(alpha: 0.55),
+                    const Color(0xFF050B17).withValues(alpha: 0.35),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Hangar platform at the bottom, as in the design
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: -20,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: 0.85,
+                child: Image.asset(
+                  'assets/images/hangar/platform.png',
+                  height: 110,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 120),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Header
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          height: 56,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: _glassBox(radius: 16),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.person_rounded,
+                                color: Color(0xFF8FE3FF),
+                                size: 30,
+                              ),
+                              SizedBox(width: 12),
+                              Text(
+                                'Profil Merkezi',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 40),
+                      GestureDetector(
+                        onTap: _saving
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        child: Container(
+                          width: 52,
+                          height: 52,
+                          decoration: _glassBox(
+                            radius: 12,
+                            border: const Color(0xFF3A6FA6),
+                          ),
+                          child: const Icon(
+                            Icons.close_rounded,
+                            color: Colors.white,
+                            size: 34,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Skin Collection ekranında açtığın podları burada avatar olarak kullanabilirsin.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.82),
+                      fontSize: 14,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  // Tabs
+                  Row(
+                    children: [
+                      _profileTab(
+                        label: 'Skin Collection',
+                        icon: Icons.collections_rounded,
+                        active: true,
+                        onTap: widget.onOpenCollection == null || _saving
+                            ? null
+                            : _openCollection,
+                      ),
+                      const SizedBox(width: 4),
+                      _profileTab(
+                        label: 'Pod Filosu',
+                        icon: Icons.rocket_launch_rounded,
+                        onTap: widget.onOpenFleet == null || _saving
+                            ? null
+                            : _openFleet,
+                      ),
+                      const SizedBox(width: 4),
+                      _profileTab(
+                        label: 'Bilgi',
+                        icon: Icons.info_outline_rounded,
+                        onTap: widget.onOpenStoryInfo == null || _saving
+                            ? null
+                            : _openStoryInfo,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  // Profile card
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    decoration: _glassBox(
+                      radius: 20,
+                      border: const Color(0xFF2E5F93),
+                    ),
+                    child: Row(
+                      children: [
+                        _AvatarOrb(
+                          assetPath: previewSkin.assetPath,
+                          size: 104,
+                          accentColor: _cyan,
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  _pencil(() => _nameFocus.requestFocus()),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                previewSkin.name,
+                                style: const TextStyle(
+                                  color: Color(0xFFFFC93C),
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  _ProfileMetricChip(
+                                    label: 'LVL',
+                                    value: '${widget.profile.level}',
+                                    accentColor: _cyan,
+                                  ),
+                                  Container(
+                                    width: 1.5,
+                                    height: 24,
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    color: Colors.white24,
+                                  ),
+                                  _ProfileMetricChip(
+                                    label: 'EXP',
+                                    value: _formatCompactNumber(
+                                      widget.profile.totalExperience,
+                                    ),
+                                    accentColor: const Color(0xFF78FFA6),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  // Pilot name
+                  const Row(
+                    children: [
+                      SizedBox(width: 6),
+                      Icon(
+                        Icons.person_rounded,
+                        color: Color(0xFF8FE3FF),
+                        size: 26,
+                      ),
+                      SizedBox(width: 10),
+                      Text(
+                        'Pilot Adı',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    decoration: _glassBox(radius: 16),
+                    padding: const EdgeInsets.only(left: 18, right: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _nameController,
+                            focusNode: _nameFocus,
+                            enabled: !_saving,
+                            textCapitalization: TextCapitalization.words,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(20),
+                            ],
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                            ),
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              hintText: 'Uzay Pilotu',
+                              hintStyle: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.35),
+                              ),
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 16,
+                              ),
+                            ),
+                          ),
+                        ),
+                        _pencil(() => _nameFocus.requestFocus()),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  // Avatar pool
+                  Container(
+                    decoration: _glassBox(radius: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                          decoration: const BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(color: Color(0x5526507E)),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.sports_motorsports_rounded,
+                                color: Color(0xFF8FE3FF),
+                                size: 24,
+                              ),
+                              const SizedBox(width: 10),
+                              const Expanded(
+                                child: Text(
+                                  'Avatar Havuzu',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${_avatarOptions.length} avatardan 1 tanesi seçili',
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.7),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: GridView.builder(
+                            shrinkWrap: true,
+                            padding: EdgeInsets.zero,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: _avatarOptions.length,
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 4,
+                                  crossAxisSpacing: 10,
+                                  mainAxisSpacing: 10,
+                                  childAspectRatio: 0.88,
+                                ),
+                            itemBuilder: (context, index) {
+                              final option = _avatarOptions[index];
+                              final isSelected = option.id == _selectedAvatarId;
+                              final isActiveSkin = option.id == _activeSkinId;
+                              return GestureDetector(
+                                onTap: _saving
+                                    ? null
+                                    : () => setState(
+                                        () => _selectedAvatarId = option.id,
+                                      ),
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Positioned.fill(
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 180,
+                                        ),
+                                        padding: const EdgeInsets.fromLTRB(
+                                          6,
+                                          10,
+                                          6,
+                                          8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            colors: isSelected
+                                                ? const [
+                                                    Color(0xFF1A4F86),
+                                                    Color(0xFF0D2A4F),
+                                                  ]
+                                                : const [
+                                                    Color(0xFF15253D),
+                                                    Color(0xFF0C1628),
+                                                  ],
+                                          ),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? _cyan
+                                                : const Color(0xFF263B58),
+                                            width: isSelected ? 2.2 : 1.2,
+                                          ),
+                                          boxShadow: isSelected
+                                              ? const [
+                                                  BoxShadow(
+                                                    color: Color(0x6639C6FF),
+                                                    blurRadius: 12,
+                                                  ),
+                                                ]
+                                              : const [],
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Expanded(
+                                              child: Image.asset(
+                                                option.assetPath,
+                                                fit: BoxFit.contain,
+                                                errorBuilder: (c, e, s) =>
+                                                    const Icon(
+                                                      Icons
+                                                          .rocket_launch_rounded,
+                                                      color: _cyan,
+                                                    ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 6),
+                                            Text(
+                                              option.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: isSelected
+                                                    ? const Color(0xFFFFC93C)
+                                                    : Colors.white,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            if (isActiveSkin)
+                                              const Text(
+                                                'Aktif',
+                                                style: TextStyle(
+                                                  color: Color(0xFF8DEBFF),
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    if (isSelected)
+                                      Positioned(
+                                        right: -6,
+                                        top: -6,
+                                        child: Container(
+                                          width: 26,
+                                          height: 26,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: const Color(0xFF1E8FE0),
+                                            border: Border.all(
+                                              color: Colors.white,
+                                              width: 2,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.check_rounded,
+                                            color: Colors.white,
+                                            size: 16,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  // Save
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: GestureDetector(
+                      onTap: _saving ? null : _save,
+                      child: Container(
+                        height: 62,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xFF3AA8F0), Color(0xFF136BC2)],
+                          ),
+                          border: Border.all(
+                            color: const Color(0xFF8ED8FF),
+                            width: 1.6,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(color: Color(0x662A9BFF), blurRadius: 18),
+                          ],
+                        ),
+                        child: Center(
+                          child: _saving
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.save_rounded,
+                                      color: Colors.white,
+                                      size: 30,
+                                    ),
+                                    SizedBox(width: 14),
+                                    Text(
+                                      'Profili Kaydet',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                        shadows: [
+                                          Shadow(
+                                            color: Colors.black38,
+                                            blurRadius: 4,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pencil(VoidCallback onTap) => GestureDetector(
+    onTap: onTap,
+    child: Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(9),
+        color: const Color(0xFF12294A),
+        border: Border.all(color: const Color(0xFF3A6FA6), width: 1.4),
+      ),
+      child: const Icon(Icons.edit_rounded, color: Colors.white, size: 20),
+    ),
+  );
 }
 
 class _ProfileCardContent extends StatelessWidget {
@@ -896,34 +1174,6 @@ class _AvatarOrb extends StatelessWidget {
           color: accentColor,
           size: size * 0.42,
         ),
-      ),
-    );
-  }
-}
-
-class _SheetActionButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final VoidCallback? onTap;
-
-  const _SheetActionButton({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 18),
-      label: Text(label),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: const Color(0xFF8DEBFF),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-        backgroundColor: Colors.white.withValues(alpha: 0.04),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     );
   }

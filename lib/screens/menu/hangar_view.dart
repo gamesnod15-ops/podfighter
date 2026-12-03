@@ -459,7 +459,7 @@ class _HangarViewState extends State<HangarView>
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: CustomPaint(
-          painter: _TabPainter(active: active),
+          painter: HangarTabPainter(active: active),
           child: Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Row(
@@ -1044,13 +1044,13 @@ class _HangarViewState extends State<HangarView>
 
 /// Slanted tab shape from the mock-up: dark glass, thin blue rim; the active
 /// tab glows and carries a small light bar under it.
-class _TabPainter extends CustomPainter {
-  const _TabPainter({required this.active});
+class HangarTabPainter extends CustomPainter {
+  const HangarTabPainter({required this.active, this.skew = 22});
   final bool active;
+  final double skew;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const skew = 22.0;
     final h = size.height - 10;
     final r = 10.0;
     final path = Path()
@@ -1094,7 +1094,7 @@ class _TabPainter extends CustomPainter {
     if (active) {
       final cx = size.width / 2 - skew / 2;
       final bar = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx, h + 3), width: 70, height: 6),
+        Rect.fromCenter(center: Offset(cx, h + 3), width: size.width * 0.27, height: 6),
         const Radius.circular(3),
       );
       canvas.drawRRect(
@@ -1108,5 +1108,5 @@ class _TabPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TabPainter old) => old.active != active;
+  bool shouldRepaint(HangarTabPainter old) => old.active != active;
 }

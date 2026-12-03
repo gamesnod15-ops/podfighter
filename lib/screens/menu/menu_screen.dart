@@ -90,7 +90,6 @@ class _MenuScreenState extends State<MenuScreen>
       vsync: this,
     )..repeat(reverse: true);
 
-
     // Particle background removed: using static menu cover image instead
 
     // Glow için controller
@@ -217,20 +216,23 @@ class _MenuScreenState extends State<MenuScreen>
     await _playButtonSound();
     if (!mounted) return;
 
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => PlayerProfileSheet(
-        profile: profile,
-        onSave: _saveProfile,
-        onOpenCollection: () async {
-          await Navigator.pushNamed(context, '/skin_collection');
-          _collapseProfileCard();
-          await _refreshMenuData();
-        },
-        onOpenFleet: _openPodFleet,
-        onOpenStoryInfo: _openStoryInfo,
+    await Navigator.of(context).push<void>(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 220),
+        reverseTransitionDuration: const Duration(milliseconds: 180),
+        transitionsBuilder: (c, a, _, child) =>
+            FadeTransition(opacity: a, child: child),
+        pageBuilder: (sheetContext, _, _) => PlayerProfileSheet(
+          profile: profile,
+          onSave: _saveProfile,
+          onOpenCollection: () async {
+            await Navigator.pushNamed(context, '/skin_collection');
+            _collapseProfileCard();
+            await _refreshMenuData();
+          },
+          onOpenFleet: _openPodFleet,
+          onOpenStoryInfo: _openStoryInfo,
+        ),
       ),
     );
   }
@@ -1139,11 +1141,7 @@ class _MenuScreenState extends State<MenuScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Image.asset(
-                    'assets/images/coin.png',
-                    width: 18,
-                    height: 18,
-                  ),
+                  Image.asset('assets/images/coin.png', width: 18, height: 18),
                   const SizedBox(width: 4),
                   Text(
                     '$cost altın',
