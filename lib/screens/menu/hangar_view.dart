@@ -858,6 +858,7 @@ class _HangarViewState extends State<HangarView>
             ),
             const SizedBox(width: 56),
             _pricePill(st.costLabel),
+            const SizedBox(width: 16),
           ],
         ),
       ),
