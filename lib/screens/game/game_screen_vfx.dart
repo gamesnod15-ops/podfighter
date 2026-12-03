@@ -10,14 +10,76 @@ extension _GameScreenVfxExt on _GameScreenState {
     _vfxTicker = createTicker((elapsed) {
       final dt = (elapsed - _vfxLastTick).inMicroseconds / 1e6;
       _vfxLastTick = elapsed;
+      _updateEnginePower(dt.clamp(0.0, 0.05));
       _vfx.tick(dt);
     })..start();
   }
 
+  bool get _usesWarship => _activeSkinAsset == null;
+
+  /// Smooths the engine flame strength: fades out when the engine is cut
+  /// (fuel empty / end of run) and sputters when fuel is nearly gone.
+  void _updateEnginePower(double dt) {
+    final t = _vfx.time;
+    double target;
+    if (_engineOff || _podDead) {
+      target = 0;
+    } else if (_fuelPercent < 0.12 && !_preRun) {
+      // Low fuel: the flame coughs and drops out irregularly.
+      final n = sin(t * 23.0) + sin(t * 37.3 + 1.3) + sin(t * 8.1);
+      target = n > 1.2 ? 0.15 : 0.55 + 0.45 * (_fuelPercent / 0.12);
+    } else {
+      target = 1;
+    }
+    final prev = _enginePower;
+    final rate = target < prev ? 7.0 : 14.0;
+    _enginePower += (target - prev) * min(1.0, dt * rate);
+    // Engine just died: a puff of smoke from each nozzle.
+    if (prev >= 0.35 && _enginePower < 0.35 && target == 0 && !_podDead &&
+        !_screenSize.isEmpty) {
+      if (_usesWarship) {
+        for (final n in _warshipNozzles()) {
+          for (int i = 0; i < 3; i++) {
+            _vfx.engineSmoke(n.pos, scale: n.main ? 1.0 : 0.75);
+          }
+        }
+      } else {
+        for (int i = 0; i < 3; i++) {
+          _vfx.engineSmoke(_podNozzle());
+        }
+      }
+    }
+  }
+
   /// Screen position of the pod's main engine nozzle.
   Offset _podNozzle() {
+    if (_usesWarship) return _warshipNozzles()[1].pos;
     final s = _screenSize;
     return Offset(s.width * _podPositionX + 12, s.height - 82);
+  }
+
+  /// The warship's three nozzle exits in screen pixels (left, main, right),
+  /// derived from the sprite layout (assets/images/ship/warship.png,
+  /// 300x279, drawn 76px wide centred in the 64x128 pod box).
+  List<({Offset pos, double width, bool main})> _warshipNozzles() {
+    final s = _screenSize;
+    const w = PodWidgetWarship.width;
+    const h = w * 279 / 300;
+    final cx = s.width * _podPositionX + 12;
+    final top = s.height - 114 - h / 2;
+    final roll = _podRoll;
+    Offset at(double fx, double fy) {
+      // rotate around the sprite centre by the pod roll
+      final dx = (fx - 0.5) * w;
+      final dy = (fy - 0.5) * h;
+      return Offset(cx + dx * cos(roll) - dy * sin(roll),
+          top + h / 2 + dx * sin(roll) + dy * cos(roll));
+    }
+    return [
+      (pos: at(0.328, 0.915), width: w * 0.095, main: false),
+      (pos: at(0.501, 0.968), width: w * 0.136, main: true),
+      (pos: at(0.673, 0.915), width: w * 0.095, main: false),
+    ];
   }
 
   static const Color _cBlue = Color(0xFF2E8BFF);
@@ -172,17 +234,36 @@ extension _GameScreenVfxExt on _GameScreenState {
     }
 
     // Pod engine flame.
-    if (!_podDead && !_engineOff) {
-      final n = _podNozzle();
+    final p = _enginePower;
+    if (!_podDead && p > 0.02) {
       final flick = 0.88 + 0.12 * sin(t * 37) + 0.05 * sin(t * 71);
-      final idle = _preRun ? 0.6 : 1.0;
-      b.glow(n.dx, n.dy + 8, 60 * idle, const Color(0xCC2F86FF));
-      b.flame(n.dx, n.dy - 4, 100 * flick * idle, const Color(0xFF2F7DFF));
-      b.flame(n.dx, n.dy - 4, 100 * flick * idle, const Color(0xFF1F5FFF));
-      b.flame(n.dx, n.dy - 4, 66 * flick * idle, const Color(0xFF8FD0FF));
-      b.flame(n.dx, n.dy - 4, 66 * flick * idle, const Color(0xFF8FD0FF));
-      b.flame(n.dx, n.dy - 4, 36 * flick * idle, const Color(0xFFFFFFFF));
-      b.glow(n.dx, n.dy + 2, 16 * idle, const Color(0xFFE8F6FF));
+      final idle = (_preRun ? 0.6 : 1.0) * p;
+      if (_usesWarship) {
+        for (final n in _warshipNozzles()) {
+          final x = n.pos.dx;
+          final y = n.pos.dy;
+          final len = (n.main ? 64.0 : 46.0) * flick * idle;
+          b.glow(x, y + len * 0.3, n.width * 2.6 * idle,
+              const Color(0xCC1E8CFF));
+          b.flame(x, y - 3, len * 1.15, const Color(0xFF1560FF));
+          b.flame(x, y - 3, len, const Color(0xFF2A8CFF));
+          b.flame(x, y - 3, len, const Color(0xFF2A8CFF));
+          b.flame(x, y - 3, len * 0.75, const Color(0xFF9ADFFF));
+          b.flame(x, y - 3, len * 0.75, const Color(0xFF9ADFFF));
+          b.flame(x, y - 3, len * 0.5, const Color(0xFFFFFFFF));
+          b.flame(x, y - 3, len * 0.5, const Color(0xFFFFFFFF));
+          b.glow(x, y, n.width * 0.9 * idle, const Color(0xFFE8FBFF));
+        }
+      } else {
+        final n = _podNozzle();
+        b.glow(n.dx, n.dy + 8, 60 * idle, const Color(0xCC2F86FF));
+        b.flame(n.dx, n.dy - 4, 100 * flick * idle, const Color(0xFF2F7DFF));
+        b.flame(n.dx, n.dy - 4, 100 * flick * idle, const Color(0xFF1F5FFF));
+        b.flame(n.dx, n.dy - 4, 66 * flick * idle, const Color(0xFF8FD0FF));
+        b.flame(n.dx, n.dy - 4, 66 * flick * idle, const Color(0xFF8FD0FF));
+        b.flame(n.dx, n.dy - 4, 36 * flick * idle, const Color(0xFFFFFFFF));
+        b.glow(n.dx, n.dy + 2, 16 * idle, const Color(0xFFE8F6FF));
+      }
     }
   }
 

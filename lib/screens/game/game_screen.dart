@@ -80,6 +80,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
 
   bool _uiTouched = false;
   bool _isEnding = false;
+  double _enginePower = 1.0; // 0..1, smoothed engine flame strength
   bool _engineOff = false; // pod engine off immediately at sequence start
   bool _podDead = false; // pod HP sıfıra indi, pod görsel olarak gizlenir
   String? _activeSkinAsset; // Aktif pod skin asset yolu
@@ -276,10 +277,17 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           }
 
           // Pod engine exhaust (blue plasma puffs)
-          if (!_engineOff && !_podDead && !_preRun) {
-            final nozzle = _podNozzle();
-            _vfx.thruster(nozzle, const Color(0xFF3D9BFF));
-            _vfx.thruster(nozzle, const Color(0xFF7FC4FF), strength: 0.8);
+          if (!_engineOff && !_podDead && !_preRun && _enginePower > 0.5) {
+            if (_usesWarship) {
+              for (final n in _warshipNozzles()) {
+                _vfx.thruster(n.pos, const Color(0xFF3DB8FF),
+                    strength: n.main ? 1.0 : 0.7);
+              }
+            } else {
+              final nozzle = _podNozzle();
+              _vfx.thruster(nozzle, const Color(0xFF3D9BFF));
+              _vfx.thruster(nozzle, const Color(0xFF7FC4FF), strength: 0.8);
+            }
           }
         });
       }
@@ -388,6 +396,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                                   shieldScale: 1.08,
                                   shieldOpacity: 0.9,
                                   skinAsset: _activeSkinAsset,
+                                  warship: _activeSkinAsset == null,
                                 ),
                                 IgnorePointer(
                                   child: AnimatedOpacity(

@@ -11,6 +11,10 @@ class PodWidget extends StatefulWidget {
   final double shieldOpacity;
   final String?
   skinAsset; // Aktif pod skin görseli (null ise varsayılan kullanılır)
+
+  /// Varsayılan savaş gemisi görünümü. Motor alevleri VFX katmanında
+  /// çizilir; kalkan aktifken mavi kalkanlı gemi görseli gösterilir.
+  final bool warship;
   // ...mıknatıs kaldırıldı...
 
   const PodWidget({
@@ -23,6 +27,7 @@ class PodWidget extends StatefulWidget {
     this.shieldScale = 1.0,
     this.shieldOpacity = 0.9,
     this.skinAsset,
+    this.warship = false,
     // ...mıknatıs kaldırıldı...
   });
 
@@ -51,8 +56,45 @@ class _PodWidgetState extends State<PodWidget>
     super.dispose();
   }
 
+  static const double warshipWidth = PodWidgetWarship.width;
+
+  Widget _buildWarship() {
+    return SizedBox(
+      width: 64,
+      height: 128,
+      child: OverflowBox(
+        maxWidth: warshipWidth,
+        child: Transform.rotate(
+          angle: widget.roll,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Image.asset(
+                'assets/images/ship/warship.png',
+                width: warshipWidth,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+              ),
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 220),
+                opacity: widget.shieldVisible ? 1.0 : 0.0,
+                child: Image.asset(
+                  'assets/images/ship/warship-shield.png',
+                  width: warshipWidth,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.warship) return _buildWarship();
     return Stack(
       alignment: Alignment.center,
       children: [
@@ -106,4 +148,12 @@ class _PodWidgetState extends State<PodWidget>
       ],
     );
   }
+}
+
+/// Layout constants of the default warship sprite.
+class PodWidgetWarship {
+  PodWidgetWarship._();
+
+  /// On-screen width of the warship sprite (logical px).
+  static const double width = 86;
 }

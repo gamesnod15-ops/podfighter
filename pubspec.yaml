@@ -85,6 +85,7 @@ flutter:
   assets:
     - assets/images/
     - assets/images/effects/
+    - assets/images/ship/
     - assets/images/level-bg/
     - assets/images/skin/cards/
     - assets/images/skin/pods/

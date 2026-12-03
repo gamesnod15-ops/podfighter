@@ -392,6 +392,18 @@ class VfxSystem extends ChangeNotifier {
     ));
   }
 
+  /// A small grey smoke puff, e.g. when an engine dies.
+  void engineSmoke(Offset at, {double scale = 1}) {
+    _add(_Particle(
+      kind: _Kind.smoke, x: at.dx + _rand(-3, 3), y: at.dy,
+      vx: _rand(-14, 14), vy: _rand(20, 45),
+      life: _rand(0.9, 1.5), drag: 0.95,
+      size0: _rand(4, 7) * scale, size1: _rand(16, 26) * scale,
+      rot: _rnd.nextDouble() * pi * 2, vrot: _rand(-1, 1),
+      c0: const Color(0x70A8ADBA), c1: const Color(0x00606070),
+    ));
+  }
+
   // ───────────────────────────── Rendering ────────────────────────────────
 
   void _emitParticles(VfxBatch b) {
