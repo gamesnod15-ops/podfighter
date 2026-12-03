@@ -25,7 +25,7 @@ class DailyRewardChainDialog extends StatelessWidget {
 
   // Reference panel size (px) the measurements below come from.
   static const double _refW = 995;
-  static const double _refH = 1380;
+  static const double _refH = 1360;
 
   static const _steps = <_ChainStep>[
     _ChainStep(
@@ -144,9 +144,7 @@ class _Content extends StatelessWidget {
         children: [
           SizedBox(height: s(78)),
           _header(),
-          SizedBox(height: s(14)),
-          _headerGlow(),
-          SizedBox(height: s(14)),
+          SizedBox(height: s(22)),
           _description(),
           SizedBox(height: s(26)),
           _chain(),
@@ -239,18 +237,6 @@ class _Content extends StatelessWidget {
           ),
           SizedBox(width: s(10)),
         ],
-      ),
-    );
-  }
-
-  Widget _headerGlow() {
-    return Padding(
-      padding: EdgeInsets.only(left: s(190)),
-      child: Image.asset(
-        '$_dir/effects_glow_2.png',
-        height: s(14),
-        width: double.infinity,
-        fit: BoxFit.fill,
       ),
     );
   }
