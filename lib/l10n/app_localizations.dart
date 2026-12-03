@@ -1163,7 +1163,7 @@ abstract class AppLocalizations {
   /// No description provided for @chest_ad_open.
   ///
   /// In en, this message translates to:
-  /// **'Watch & Open'**
+  /// **'Watch Ad'**
   String get chest_ad_open;
 
   /// No description provided for @chest_coin_title.
@@ -1181,7 +1181,7 @@ abstract class AppLocalizations {
   /// No description provided for @chest_coin_open.
   ///
   /// In en, this message translates to:
-  /// **'Open ({cost} Coins)'**
+  /// **'Open for {cost}'**
   String chest_coin_open(Object cost);
 
   /// No description provided for @chest_premium_title.

@@ -6,6 +6,7 @@ import 'package:pod_fighter/services/monetization/iap_service.dart';
 import 'package:pod_fighter/services/monetization/rewarded_ad_service.dart';
 import 'package:pod_fighter/services/storage_service.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:intl/intl.dart';
 
 class ChestShopSection extends StatefulWidget {
   final SpaceCoinSystem? coinSystem;
@@ -26,6 +27,7 @@ class _ChestShopSectionState extends State<ChestShopSection>
   late AnimationController _shakeController;
   final IAPService _iapService = IAPService();
   bool _iapReady = false;
+  double? _coins;
 
   static const String _premiumChestProductId = 'chest_premium';
   static const int _coinChestCost = 5000;
@@ -59,8 +61,10 @@ class _ChestShopSectionState extends State<ChestShopSection>
   Future<void> _loadState() async {
     final freeClaimed = await StorageService.isDailyFreeChestClaimed();
     final adClaimed = await StorageService.isDailyAdChestClaimed();
+    final coins = await StorageService.getSpaceCoins();
     if (mounted) {
       setState(() {
+        _coins = coins;
         _dailyFreeClaimed = freeClaimed;
         _dailyAdClaimed = adClaimed;
       });
@@ -160,7 +164,12 @@ class _ChestShopSectionState extends State<ChestShopSection>
     if (widget.onCoinsChanged != null) {
       widget.onCoinsChanged!();
     }
-    if (mounted) _showChestRewardDialog(reward);
+    if (mounted) {
+      final coins = await StorageService.getSpaceCoins();
+      if (!mounted) return;
+      setState(() => _coins = coins);
+      _showChestRewardDialog(reward);
+    }
   }
 
   Future<void> _openPremiumChest() async {
@@ -272,218 +281,340 @@ class _ChestShopSectionState extends State<ChestShopSection>
     );
   }
 
+  String _range(BuildContext context, int min, int max) {
+    final f = NumberFormat.decimalPattern(
+      Localizations.localeOf(context).toString(),
+    );
+    return '${f.format(min)} – ${f.format(max)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final costText = NumberFormat.decimalPattern(
+      Localizations.localeOf(context).toString(),
+    ).format(_coinChestCost);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Daily Free Chest
-        _buildChestCard(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF1B5E20), Color(0xFF2E7D32)],
-          ),
-          borderColor: Colors.greenAccent,
-          icon: '🟢',
+        _ChestRow(
+          rowAsset: '$_dir/row_blank_daily.png',
+          chestAsset: '$_dir/chest_daily.png',
           title: l.chest_free_title,
           subtitle: l.chest_free_subtitle,
-          badge: null,
-          buttonLabel: _dailyFreeClaimed
-              ? l.chest_free_claimed
-              : l.chest_free_open,
-          buttonColor: _dailyFreeClaimed ? Colors.grey : Colors.greenAccent,
-          buttonTextColor: _dailyFreeClaimed ? Colors.white54 : Colors.black,
-          onTap: _dailyFreeClaimed ? null : _openFreeChest,
-          rewardText: '$_freeChestMinReward - $_freeChestMaxReward',
+          rewardText: _range(context, _freeChestMinReward, _freeChestMaxReward),
+          button: _dailyFreeClaimed
+              ? _ChestButton.claimed(
+                  asset: '$_dir/button_blank_daily.png',
+                  label: l.chest_free_claimed,
+                )
+              : _ChestButton(
+                  asset: '$_dir/button_fill_daily.png',
+                  icon: const Icon(
+                    Icons.play_arrow_rounded,
+                    color: Color(0xFF07361A),
+                    size: 22,
+                  ),
+                  label: l.chest_free_open,
+                  textColor: const Color(0xFF07361A),
+                  onTap: _openFreeChest,
+                ),
         ),
-
-        const SizedBox(height: 10),
+        const SizedBox(height: _rowGap),
 
         // Ad Chest
-        _buildChestCard(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF0D47A1), Color(0xFF1565C0)],
-          ),
-          borderColor: Colors.blueAccent,
-          icon: '📺',
+        _ChestRow(
+          rowAsset: '$_dir/row_blank_ad.png',
+          chestAsset: '$_dir/chest_ad.png',
           title: l.chest_ad_title,
           subtitle: l.chest_ad_subtitle,
-          badge: null,
-          buttonLabel: _dailyAdClaimed
-              ? l.chest_ad_claimed
-              : (_isOpeningAd ? '...' : l.chest_ad_open),
-          buttonColor: _dailyAdClaimed ? Colors.grey : Colors.blueAccent,
-          buttonTextColor: _dailyAdClaimed ? Colors.white54 : Colors.white,
-          onTap: (_dailyAdClaimed || _isOpeningAd) ? null : _openAdChest,
-          rewardText: '$_adChestMinReward - $_adChestMaxReward',
+          rewardText: _range(context, _adChestMinReward, _adChestMaxReward),
+          button: _dailyAdClaimed
+              ? _ChestButton.claimed(
+                  asset: '$_dir/button_blank_ad.png',
+                  label: l.chest_ad_claimed,
+                )
+              : _isOpeningAd
+              ? _ChestButton.busy()
+              : _ChestButton(
+                  asset: '$_dir/button_fill_ad.png',
+                  icon: Image.asset('$_dir/icon_video.png', height: 18),
+                  label: l.chest_ad_open,
+                  onTap: _openAdChest,
+                ),
         ),
-
-        const SizedBox(height: 10),
+        const SizedBox(height: _rowGap),
 
         // Coin Chest
-        _buildChestCard(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF4A148C), Color(0xFF6A1B9A)],
-          ),
-          borderColor: Colors.purpleAccent,
-          icon: '💜',
+        _ChestRow(
+          rowAsset: '$_dir/row_blank_coin.png',
+          chestAsset: '$_dir/chest_coin.png',
           title: l.chest_coin_title,
           subtitle: l.chest_coin_subtitle,
-          badge: null,
-          buttonLabel: l.chest_coin_open(_coinChestCost),
-          buttonColor: Colors.purpleAccent,
-          buttonTextColor: Colors.white,
-          onTap: _openCoinChest,
-          rewardText: '$_coinChestMinReward - $_coinChestMaxReward',
+          rewardText: _range(context, _coinChestMinReward, _coinChestMaxReward),
+          // Not enough coins: neutral look, tap still explains why.
+          button: _ChestButton(
+            asset: (_coins != null && _coins! < _coinChestCost)
+                ? '$_dir/button_neutral.png'
+                : '$_dir/button_fill_coin.png',
+            icon: Image.asset('$_dir/icon_gem.png', height: 17),
+            label: l.chest_coin_open(costText),
+            onTap: _openCoinChest,
+          ),
         ),
-
-        const SizedBox(height: 10),
+        const SizedBox(height: _rowGap),
 
         // Premium Chest
-        _buildChestCard(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFB71C1C), Color(0xFFD32F2F)],
-          ),
-          borderColor: Colors.amberAccent,
-          icon: '👑',
+        _ChestRow(
+          rowAsset: '$_dir/row_blank_premium.png',
+          chestAsset: '$_dir/chest_premium.png',
           title: l.chest_premium_title,
           subtitle: l.chest_premium_subtitle,
-          badge: null,
-          buttonLabel: _isPurchasingPremium
-              ? '...'
-              : l.purchase_simulation_title,
-          buttonColor: Colors.amberAccent,
-          buttonTextColor: Colors.black,
-          onTap: (_isPurchasingPremium || !_iapReady)
-              ? null
-              : _openPremiumChest,
-          rewardText: '$_premiumChestMinReward - $_premiumChestMaxReward',
+          rewardText: _range(
+            context,
+            _premiumChestMinReward,
+            _premiumChestMaxReward,
+          ),
+          button: _isPurchasingPremium
+              ? _ChestButton.busy()
+              : !_iapReady
+              ? _ChestButton.claimed(
+                  asset: '$_dir/button_blank_premium.png',
+                  label: l.purchase_simulation_title,
+                )
+              : _ChestButton(
+                  asset: '$_dir/button_fill_premium.png',
+                  icon: Image.asset('$_dir/icon_crown_dark.png', height: 16),
+                  label: l.purchase_simulation_title,
+                  textColor: const Color(0xFF2E1A00),
+                  onTap: _openPremiumChest,
+                ),
         ),
-
-        const SizedBox(height: 16),
       ],
     );
   }
 
-  Widget _buildChestCard({
-    required Gradient gradient,
-    required Color borderColor,
-    required String icon,
-    required String title,
-    required String subtitle,
-    required String? badge,
-    required String buttonLabel,
-    required Color buttonColor,
-    required Color buttonTextColor,
-    required VoidCallback? onTap,
-    required String rewardText,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: gradient,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: borderColor.withValues(alpha: 0.7),
-          width: 1.5,
-        ),
-      ),
-      child: Stack(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                Text(icon, style: const TextStyle(fontSize: 32)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.7),
-                          fontSize: 11,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
+  static const String _dir = 'assets/images/chests';
+  static const double _rowGap = 10;
+}
+
+/// One chest offer row, drawn on the row_blank_* artwork.
+/// Proportions follow the 670x125 design rows.
+class _ChestRow extends StatelessWidget {
+  final String rowAsset;
+  final String chestAsset;
+  final String title;
+  final String subtitle;
+  final String rewardText;
+  final _ChestButton button;
+
+  const _ChestRow({
+    required this.rowAsset,
+    required this.chestAsset,
+    required this.title,
+    required this.subtitle,
+    required this.rewardText,
+    required this.button,
+  });
+
+  static const List<Shadow> _textShadow = [
+    Shadow(color: Color(0x99000000), blurRadius: 3, offset: Offset(0, 1)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        final h = (w * 0.215).clamp(70.0, 92.0);
+        return SizedBox(
+          height: h,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Image.asset(rowAsset, fit: BoxFit.fill),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(w * 0.018, 0, w * 0.024, 0),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: h * 1.08,
+                      height: h * 0.86,
+                      child: Image.asset(chestAsset, fit: BoxFit.contain),
+                    ),
+                    SizedBox(width: w * 0.02),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Image.asset(
-                            'assets/images/coin.png',
-                            width: 12,
-                            height: 12,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            rewardText,
-                            style: const TextStyle(
-                              color: Colors.amber,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                shadows: _textShadow,
+                              ),
                             ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              fontSize: 11,
+                              shadows: _textShadow,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Image.asset(
+                                'assets/images/chests/icon_gold.png',
+                                width: 15,
+                                height: 15,
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    rewardText,
+                                    maxLines: 1,
+                                    style: const TextStyle(
+                                      color: Color(0xFFFFD54A),
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      shadows: _textShadow,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 6),
+                    SizedBox(
+                      width: w * 0.31,
+                      height: (h * 0.5).clamp(36.0, 44.0),
+                      child: button,
+                    ),
+                  ],
                 ),
-                ElevatedButton(
-                  onPressed: onTap,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: buttonColor,
-                    disabledBackgroundColor: Colors.grey.shade700,
-                    foregroundColor: buttonTextColor,
-                    disabledForegroundColor: Colors.white54,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  child: Text(
-                    buttonLabel,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          if (badge != null)
-            Positioned(
-              top: 6,
-              right: 6,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.amber,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  badge,
-                  style: const TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
+        );
+      },
+    );
+  }
+}
+
+/// Image-backed chest action button with a small press animation.
+class _ChestButton extends StatefulWidget {
+  final String asset;
+  final Widget? icon;
+  final String label;
+  final Color textColor;
+  final VoidCallback? onTap;
+
+  const _ChestButton({
+    required this.asset,
+    required this.label,
+    this.icon,
+    this.textColor = Colors.white,
+    this.onTap,
+  });
+
+  /// Claimed / unavailable state: the dim variant of the row's color.
+  const _ChestButton.claimed({required this.asset, required this.label})
+    : icon = null,
+      textColor = const Color(0x99FFFFFF),
+      onTap = null;
+
+  /// Waiting on an ad or a store action.
+  const _ChestButton.busy()
+    : asset = 'assets/images/chests/button_neutral_light.png',
+      label = '...',
+      icon = null,
+      textColor = const Color(0xCCFFFFFF),
+      onTap = null;
+
+  @override
+  State<_ChestButton> createState() => _ChestButtonState();
+}
+
+class _ChestButtonState extends State<_ChestButton> {
+  bool _pressed = false;
+
+  void _setPressed(bool v) {
+    if (widget.onTap == null || _pressed == v) return;
+    setState(() => _pressed = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final darkText = widget.textColor.computeLuminance() < 0.3;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      onTapDown: (_) => _setPressed(true),
+      onTapUp: (_) => _setPressed(false),
+      onTapCancel: () => _setPressed(false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.94 : 1.0,
+        duration: const Duration(milliseconds: 90),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(widget.asset, fit: BoxFit.fill),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.icon != null) ...[
+                      widget.icon!,
+                      const SizedBox(width: 5),
+                    ],
+                    Text(
+                      widget.label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: widget.textColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        shadows: darkText
+                            ? null
+                            : const [
+                                Shadow(
+                                  color: Color(0x80000000),
+                                  blurRadius: 2,
+                                  offset: Offset(0, 1),
+                                ),
+                              ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }

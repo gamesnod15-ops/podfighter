@@ -610,7 +610,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chest_ad_claimed => 'Come back tomorrow';
 
   @override
-  String get chest_ad_open => 'Watch & Open';
+  String get chest_ad_open => 'Watch Ad';
 
   @override
   String get chest_coin_title => 'Coin Chest';
@@ -620,7 +620,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String chest_coin_open(Object cost) {
-    return 'Open ($cost Coins)';
+    return 'Open for $cost';
   }
 
   @override

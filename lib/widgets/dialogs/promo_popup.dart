@@ -506,86 +506,82 @@ class _ChestPromoDialog extends StatelessWidget {
     required this.onClose,
   });
 
+  static const String _dir = 'assets/images/chests';
+
   @override
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 44),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 44),
       child: Container(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.82,
         ),
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
-        decoration: _promoDialogDecoration(
-          gradientColors: [
-            const Color(0xFF180828),
-            const Color(0xFF0E1520),
-            const Color(0xFF0A0E1A),
-          ],
-          glowColor: Colors.purpleAccent,
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 20),
+        decoration: const BoxDecoration(
+          image: DecorationImage(
+            image: AssetImage('$_dir/panel.png'),
+            // 9-slice: keep the glowing corners crisp, stretch the middle.
+            centerSlice: Rect.fromLTRB(80, 110, 421, 590),
+            scale: 1.6,
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // Header
-            Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.purple.withValues(alpha: 0.9),
-                        Colors.deepPurpleAccent.withValues(alpha: 0.7),
+            Padding(
+              padding: const EdgeInsets.only(left: 2),
+              child: Row(
+                children: [
+                  Image.asset(
+                    '$_dir/chest_header_chest.png',
+                    width: 54,
+                    height: 44,
+                    fit: BoxFit.contain,
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Sandıklar',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.2,
+                            height: 1.1,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Farklı sandıklarla değerli ödüller kazan!',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Color(0xD9FFFFFF),
+                            fontSize: 11.5,
+                          ),
+                        ),
                       ],
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.purpleAccent.withValues(alpha: 0.45),
-                        blurRadius: 14,
-                      ),
-                    ],
                   ),
-                  child: const Text(
-                    '🎁',
-                    style: TextStyle(fontSize: 22),
-                    textAlign: TextAlign.center,
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: onClose,
+                    child: Image.asset(
+                      '$_dir/button_close.png',
+                      width: 38,
+                      height: 35,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Sandıklar',
-                        style: TextStyle(
-                          color: Colors.purpleAccent,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                      Text(
-                        'Ücretsiz sandığını almayı unutma!',
-                        style: TextStyle(
-                          color: Colors.purpleAccent.withValues(alpha: 0.65),
-                          fontSize: 11.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                _promoCloseButton(onClose),
-              ],
+                ],
+              ),
             ),
 
-            Divider(
-              color: Colors.purpleAccent.withValues(alpha: 0.2),
-              height: 18,
-            ),
+            const SizedBox(height: 14),
 
             // ChestShopSection embedded
             Flexible(

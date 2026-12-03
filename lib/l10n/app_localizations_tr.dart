@@ -589,45 +589,45 @@ class AppLocalizationsTr extends AppLocalizations {
   String get chest_shop_section => 'Sandıklar';
 
   @override
-  String get chest_free_title => 'Ücretsiz';
+  String get chest_free_title => 'Günlük Ücretsiz Sandık';
 
   @override
-  String get chest_free_subtitle => 'Her gün 1 ücretsiz ödül!';
+  String get chest_free_subtitle => 'Her gün 1 kez ücretsiz aç!';
 
   @override
   String get chest_free_claimed => 'Yarın tekrar gel';
 
   @override
-  String get chest_free_open => 'Ödülü Al';
+  String get chest_free_open => 'Ücretsiz Aç';
 
   @override
-  String get chest_ad_title => 'İzle & Kazan';
+  String get chest_ad_title => 'Reklam Sandığı';
 
   @override
-  String get chest_ad_subtitle => 'Reklam izle ve aç!';
+  String get chest_ad_subtitle => 'Reklam izleyerek aç!';
 
   @override
   String get chest_ad_claimed => 'Yarın tekrar gel';
 
   @override
-  String get chest_ad_open => 'Ödülü Al';
+  String get chest_ad_open => 'Reklam İzle';
 
   @override
-  String get chest_coin_title => 'Altın Sandığı';
+  String get chest_coin_title => 'Jeton Sandığı';
 
   @override
-  String get chest_coin_subtitle => 'Ödüller için sandığı aç';
+  String get chest_coin_subtitle => 'Daha fazla jeton kazan!';
 
   @override
   String chest_coin_open(Object cost) {
-    return 'Aç ($cost altın)';
+    return '$cost Jetonla Aç';
   }
 
   @override
   String get chest_premium_title => 'Premium Sandık';
 
   @override
-  String get chest_premium_subtitle => 'En iyi ödüller garantili!';
+  String get chest_premium_subtitle => 'En değerli ödüller bu sandıkta!';
 
   @override
   String get chest_opened_title => 'Sandık Açıldı!';
