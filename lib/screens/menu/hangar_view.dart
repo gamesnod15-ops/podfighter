@@ -100,8 +100,11 @@ class HangarView extends StatefulWidget {
 
 const String _a = 'assets/images/hangar/';
 const double _designW = 941;
+const double _designH = 1672;
+const double _bgExt = 400; // extra background rows above/below the canvas
 const double _topH = 270; // avatar, currencies, tabs
-const double _midH = 1200; // ship stage … start button
+const double _midY = 295; // ship stage … start button
+const double _midH = _designH - _midY - _navH;
 const double _navH = 205; // bottom navigation
 
 class _HangarViewState extends State<HangarView>
@@ -129,60 +132,56 @@ class _HangarViewState extends State<HangarView>
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final w = mq.size.width;
-    final h = mq.size.height - mq.padding.top - mq.padding.bottom;
-    final s = math.min(w / _designW, h / (_topH + _midH + _navH));
+    final size = mq.size;
+    final h = size.height - mq.padding.top - mq.padding.bottom;
+    // One 941 x 1672 design canvas (the mock-up), scaled to fit.
+    final s = math.min(size.width / _designW, h / _designH);
+    final cw = _designW * s;
+    final ch = _designH * s;
+    final left = (size.width - cw) / 2;
+    final top = mq.padding.top + (h - ch) / 2;
 
-    Widget design(double height, Widget child) => SizedBox(
-      width: _designW * s,
-      height: height * s,
-      child: FittedBox(
-        fit: BoxFit.fill,
-        child: SizedBox(width: _designW, height: height, child: child),
-      ),
+    Widget group(double y, double height, Widget child) => Positioned(
+      left: 0,
+      top: y,
+      width: _designW,
+      height: height,
+      child: child,
     );
 
     return Stack(
       children: [
-        Positioned.fill(child: _background()),
-        Positioned.fill(
-          child: SafeArea(
-            child: Column(
-              children: [
-                design(_topH, _buildTop()),
-                Expanded(
-                  child: Center(child: design(_midH, _buildMiddle())),
-                ),
-                design(_navH, _buildNav()),
-              ],
-            ),
+        const Positioned.fill(child: ColoredBox(color: Color(0xFF050B17))),
+        // Background art: the mock-up scene, extended 400 units above/below.
+        Positioned(
+          left: left,
+          top: top - _bgExt * s,
+          width: cw,
+          height: (_designH + 2 * _bgExt) * s,
+          child: Image.asset(
+            widget.backgroundAsset,
+            fit: BoxFit.fill,
+            gaplessPlayback: true,
           ),
         ),
-      ],
-    );
-  }
-
-  // ───────────────────────────── Background ─────────────────────────────
-
-  Widget _background() {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.asset(widget.backgroundAsset, fit: BoxFit.cover),
-        const ColoredBox(color: Color(0x66020612)),
-        CustomPaint(painter: _PlanetPainter()),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0x99030814),
-                Color(0x00030814),
-                Color(0x00030814),
-                Color(0xCC030814),
-              ],
-              stops: [0.0, 0.18, 0.6, 1.0],
+        Positioned(
+          left: left,
+          top: top,
+          width: cw,
+          height: ch,
+          child: FittedBox(
+            fit: BoxFit.fill,
+            child: SizedBox(
+              width: _designW,
+              height: _designH,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  group(0, _topH, _buildTop()),
+                  group(_midY, _midH, _buildMiddle()),
+                  group(_designH - _navH, _navH, _buildNav()),
+                ],
+              ),
             ),
           ),
         ),
@@ -407,7 +406,7 @@ class _HangarViewState extends State<HangarView>
   }) {
     return Positioned(
       left: left,
-      top: active ? 146 : 150,
+      top: active ? 154 : 158,
       width: active ? 186 : 176,
       height: active ? 112 : 104,
       child: GestureDetector(
@@ -425,21 +424,21 @@ class _HangarViewState extends State<HangarView>
       children: [
         // Platform glow + platform
         Positioned(
-          left: 470 - 290,
-          top: 400,
-          width: 580,
-          height: 186,
-          child: Image.asset('${_a}platform.png', fit: BoxFit.contain),
+          left: 470 - 320,
+          top: 382,
+          width: 640,
+          height: 150,
+          child: Image.asset('${_a}platform.png', fit: BoxFit.fill),
         ),
         AnimatedBuilder(
           animation: _anim,
           builder: (context, _) {
             final pulse = 0.55 + 0.45 * math.sin(_t * 2.4);
             return Positioned(
-              left: 470 - 200,
-              top: 408,
-              width: 400,
-              height: 120,
+              left: 470 - 190,
+              top: 388,
+              width: 380,
+              height: 100,
               child: IgnorePointer(
                 child: Opacity(
                   opacity: pulse.clamp(0.0, 1.0),
@@ -479,7 +478,7 @@ class _HangarViewState extends State<HangarView>
         if (widget.canCyclePods) ...[
           Positioned(
             left: 74,
-            top: 170,
+            top: 205,
             width: 64,
             height: 68,
             child: GestureDetector(
@@ -489,7 +488,7 @@ class _HangarViewState extends State<HangarView>
           ),
           Positioned(
             left: 803,
-            top: 170,
+            top: 205,
             width: 64,
             height: 68,
             child: GestureDetector(
@@ -502,7 +501,7 @@ class _HangarViewState extends State<HangarView>
         Positioned(
           left: 0,
           right: 0,
-          top: 590,
+          top: 494,
           height: 84,
           child: _namePlate(),
         ),
@@ -510,7 +509,7 @@ class _HangarViewState extends State<HangarView>
         Positioned(
           left: 150,
           right: 150,
-          top: 684,
+          top: 578,
           child: Text(
             widget.podDescription,
             textAlign: TextAlign.center,
@@ -526,24 +525,24 @@ class _HangarViewState extends State<HangarView>
         Positioned(
           left: 52,
           width: 837,
-          top: 770,
+          top: 648,
           height: 330,
           child: _statsPanel(),
         ),
         // Shield
         Positioned(
-          left: 60,
-          top: 1118,
+          left: 46,
+          top: 1022,
           width: 110,
           height: 110,
           child: _shieldButton(),
         ),
         // Start
         Positioned(
-          left: 470 - 280,
-          top: 1106,
-          width: 560,
-          height: 134,
+          left: 470 - 275,
+          top: 1006,
+          width: 550,
+          height: 130,
           child: GestureDetector(
             key: widget.startButtonKey,
             behavior: HitTestBehavior.opaque,
@@ -960,52 +959,4 @@ class _HangarViewState extends State<HangarView>
     if (v >= 10000) return '${(v / 1000).toStringAsFixed(1)}K';
     return '$v';
   }
-}
-
-/// Large blue planet rising from the right edge, as in the mock-up.
-class _PlanetPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width * 1.32, size.height * 0.42);
-    final r = size.width * 0.78;
-    final rect = Rect.fromCircle(center: c, radius: r);
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.55, -0.35),
-          radius: 1.0,
-          colors: const [
-            Color(0xFF2A6FB8),
-            Color(0xFF123C73),
-            Color(0xFF071A36),
-            Color(0xFF040C1C),
-          ],
-          stops: const [0.0, 0.35, 0.7, 1.0],
-        ).createShader(rect),
-    );
-    // atmosphere rim
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = size.width * 0.012
-        ..color = const Color(0xFF5FC8FF)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * 0.012),
-    );
-    canvas.drawCircle(
-      c,
-      r + size.width * 0.03,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = size.width * 0.05
-        ..color = const Color(0x332F8BFF)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * 0.04),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _PlanetPainter oldDelegate) => false;
 }

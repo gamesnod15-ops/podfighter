@@ -416,7 +416,7 @@ class _MenuScreenState extends State<MenuScreen>
             child: ValueListenableBuilder<bool>(
               valueListenable: _shieldController.available,
               builder: (context, shieldOn, _) => HangarView(
-                backgroundAsset: 'assets/images/level-bg/nebula-bg.jpg',
+                backgroundAsset: 'assets/images/hangar/hangar_bg.jpg',
                 playerName: profile?.displayName ?? '',
                 playerLevel: profile?.level ?? 1,
                 levelProgress: profile?.levelProgress ?? 0,
