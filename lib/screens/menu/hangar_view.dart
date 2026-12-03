@@ -604,12 +604,16 @@ class _HangarViewState extends State<HangarView>
           height: _panelH,
           child: _statsPanel(),
         ),
-        // Shield: top-right of the ship
-        Positioned(
-          left: 618,
-          top: 6,
-          width: 104,
-          height: 104,
+        // Shield: at the ship's nose, bobbing with it
+        AnimatedBuilder(
+          animation: _anim,
+          builder: (context, child) => Positioned(
+            left: 498,
+            top: -18 + math.sin(_t * 1.6) * 14,
+            width: 104,
+            height: 104,
+            child: child!,
+          ),
           child: _shieldButton(),
         ),
         // Start
