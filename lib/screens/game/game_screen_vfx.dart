@@ -9,6 +9,9 @@ extension _GameScreenVfxExt on _GameScreenState {
     _vfx.overBuilder = _buildVfxOver;
     _vfxTicker = createTicker((elapsed) {
       final dt = (elapsed - _vfxLastTick).inMicroseconds / 1e6;
+      // FPS limit: skip frames until a full frame interval has passed.
+      final minDt = 1 / GameSettings.instance.fpsLimit - 0.002;
+      if (dt < minDt) return;
       _vfxLastTick = elapsed;
       _updateEnginePower(dt.clamp(0.0, 0.05));
       _vfx.tick(dt);
@@ -65,6 +68,7 @@ extension _GameScreenVfxExt on _GameScreenState {
     _vfx.explosion(c, scale: 2.0);
     _vfx.explosion(c, scale: 0.9, tint: const Color(0xFF8FD8FF));
     _shakeScreen(12.0);
+    HapticService.strongVibration();
     Future.delayed(const Duration(milliseconds: 150), () {
       if (!mounted) return;
       _vfx.explosion(c.translate(-20, 10), scale: 0.9);

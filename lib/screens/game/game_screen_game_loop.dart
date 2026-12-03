@@ -62,6 +62,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             // Kalkan varsa tüket ve nesneyi sıfırla (oyunu bitirme)
             if (_shieldController != null && _shieldController!.consume()) {
               // Kalkanı storage'da da tüketülmüş olarak işaretle
+              HapticService.lightVibration();
               LivesDataService.consumeShieldToday();
               if (_cards.levelOf(CardId.shieldRegen) >= 5) {
                 _shieldController!.grant();
@@ -806,6 +807,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             if (hit && !endNow) {
               if (_shieldController != null && _shieldController!.consume()) {
                 LivesDataService.consumeShieldToday();
+                HapticService.lightVibration();
                 _enemyFormation!.enemyBullets.clear();
                 _vfx.explosion(
                   _podCenter().translate(0, -30),

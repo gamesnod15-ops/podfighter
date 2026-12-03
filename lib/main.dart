@@ -20,6 +20,7 @@ import 'screens/quests/sector_journey_screen.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, kReleaseMode, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart' show SystemChrome, SystemUiMode;
+import 'services/game_settings.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 Future<void> main() async {
@@ -31,6 +32,7 @@ Future<void> main() async {
     if (!granted) await StorageService.setShieldGrantedToday();
   } catch (_) {}
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  await GameSettings.instance.load();
 
   // In-app update kontrolü: sadece Play Store'dan kurulan release sürümde
   // anlamlı. Debug/emülatör kurulumlarında atlanır; hata olursa oyuncuya

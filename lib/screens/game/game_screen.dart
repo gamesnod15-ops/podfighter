@@ -35,6 +35,8 @@ import 'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:pod_fighter/widgets/hud/ui/pod_widget.dart';
 import 'package:pod_fighter/services/audio_service.dart';
+import 'package:pod_fighter/services/game_settings.dart';
+import 'package:pod_fighter/services/platform/haptic_service.dart';
 import 'package:pod_fighter/widgets/common/shiny_blue_container.dart';
 import 'package:pod_fighter/widgets/hud/ui/tasks_widget.dart';
 import 'package:pod_fighter/widgets/dialogs/no_danger_rock_ad.dart';
@@ -207,6 +209,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   Offset _shakeOffset = Offset.zero;
 
   void _shakeScreen(double intensity) {
+    if (!GameSettings.instance.screenShake) return;
     _shakeIntensity = intensity.clamp(0.0, 20.0);
   }
   //.............................................................//
@@ -242,31 +245,38 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   }
 
   void _startPodMovement() {
-    // Run at ~60fps for smooth horizontal interpolation
-    _movementTimer = Timer.periodic(const Duration(milliseconds: 16), (timer) {
+    // Update rate follows the FPS limit setting (30 / 60 / 120). All
+    // per-step factors are scaled so the feel is the same at any rate.
+    final settings = GameSettings.instance;
+    final stepMs = (1000 / settings.fpsLimit).round();
+    final steps = stepMs / 16.667;
+    _movementTimer = Timer.periodic(Duration(milliseconds: stepMs), (timer) {
       if (mounted) {
         setState(() {
-          _podPositionY -= 0.01; // Move upward gradually
+          _podPositionY -= 0.01 * steps; // Move upward gradually
           if (_podPositionY < -0.1) {
             _podPositionY = 0.9; // Reset to bottom if it goes off-screen
           }
 
-          // Smoothly interpolate toward target X
+          // Smoothly interpolate toward target X; the Hareket Hassasiyeti
+          // setting decides how quickly the pod follows the finger.
+          final follow = 0.08 + 0.2 * settings.sensitivity;
           final dx = _targetPodX - _podPositionX;
-          _podPositionX += dx * 0.18; // smoothing factor
+          _podPositionX += dx * (1 - pow(1 - follow, steps));
           _podPositionX = _podPositionX.clamp(0.05, 0.95);
 
           // 🎯 yumuşak eğim (lerp)
           double currentZ = _podRoll;
-          double newZ = currentZ + (_targetTilt - currentZ) * 0.1;
+          double newZ =
+              currentZ + (_targetTilt - currentZ) * (1 - pow(0.9, steps));
           _podRoll = newZ.clamp(-0.5, 0.5);
 
           // 🧘 bırakınca düzleşsin
-          _targetTilt *= 0.9;
+          _targetTilt *= pow(0.9, steps);
 
           // Screen shake decay
           if (_shakeIntensity > 0.1) {
-            _shakeIntensity *= _shakeDecay;
+            _shakeIntensity *= pow(_shakeDecay, steps);
             _shakeOffset = Offset(
               (Random().nextDouble() - 0.5) * _shakeIntensity,
               (Random().nextDouble() - 0.5) * _shakeIntensity,
@@ -356,6 +366,21 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   cameraX: _podPositionX,
                   active: !_preRun,
                   speed: _particleSpeed,
+                ),
+              ),
+              // Cinematic vignette over the background only, so the pod, enemies
+              // and effects stay at full brightness
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        radius: 1.05,
+                        colors: [Color(0x00000000), Color(0x8C01030C)],
+                        stops: [0.55, 1.0],
+                      ),
+                    ),
+                  ),
                 ),
               ),
               // Glow below sprites: engine flames, collectible halos
@@ -777,20 +802,6 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   child: RepaintBoundary(
                     child: CustomPaint(
                       painter: VfxPainter(_vfx, under: false),
-                    ),
-                  ),
-                ),
-              ),
-              // Cinematic vignette: darker edges, more contrast and depth
-              const Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        radius: 1.05,
-                        colors: [Color(0x00000000), Color(0x8C01030C)],
-                        stops: [0.55, 1.0],
-                      ),
                     ),
                   ),
                 ),

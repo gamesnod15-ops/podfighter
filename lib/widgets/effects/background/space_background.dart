@@ -1,3 +1,4 @@
+import 'package:pod_fighter/services/game_settings.dart';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -67,7 +68,8 @@ class _SpaceBackgroundState extends State<SpaceBackground>
       Color(0xFFFFC98A),
     ];
     List<_Star> make(int n, double minS, double maxS) => List.generate(n, (_) {
-      final c = palette[min(rnd.nextInt(palette.length + 3), palette.length - 1)];
+      final c =
+          palette[min(rnd.nextInt(palette.length + 3), palette.length - 1)];
       return _Star(
         rnd.nextDouble(),
         rnd.nextDouble(),
@@ -170,16 +172,33 @@ class _SpaceBackgroundPainter extends CustomPainter {
 
     final cx = s.cameraX - 0.5;
     final img = s.nebula;
+    // Grafik Kalitesi: 0 low, 1 medium, 2 high.
+    final q = GameSettings.instance.graphicsQuality;
     if (img != null) {
       // Far nebula: covers width (plus a margin for parallax), tiles in Y.
-      _drawTiled(canvas, size, img,
-          speedPx: 14, parallax: cx * size.width * -0.05, paint: _imgPaint,
-          mirror: false);
+      _drawTiled(
+        canvas,
+        size,
+        img,
+        speedPx: 14,
+        parallax: cx * size.width * -0.05,
+        paint: _imgPaint,
+        mirror: false,
+      );
       // Near nebula: mirrored, additive, faster — adds depth and glow.
-      _addPaint.color = const Color(0x52FFFFFF);
-      _drawTiled(canvas, size, img,
-          speedPx: 32, parallax: cx * size.width * -0.11, paint: _addPaint,
-          mirror: true, yOffsetFrac: 0.37);
+      if (q >= 1) {
+        _addPaint.color = const Color(0x52FFFFFF);
+        _drawTiled(
+          canvas,
+          size,
+          img,
+          speedPx: 32,
+          parallax: cx * size.width * -0.11,
+          paint: _addPaint,
+          mirror: true,
+          yOffsetFrac: 0.37,
+        );
+      }
     }
 
     // Stars
@@ -194,20 +213,48 @@ class _SpaceBackgroundPainter extends CustomPainter {
       final layer = s.layers[li];
       final dy = s.scroll * speeds[li];
       final px = cx * size.width * -parallax[li];
-      for (final st in layer) {
+      for (int si = 0; si < layer.length; si++) {
+        // Low quality: half of the stars, no halos or flares.
+        if (q == 0 && si.isOdd) continue;
+        final st = layer[si];
         final y = (st.y * size.height + dy) % size.height;
         final x = (st.x * size.width + px) % size.width;
         final tw = 0.65 + 0.35 * sin(s.time * st.twinkle + st.phase);
         final a = (tw * (0.55 + 0.15 * li)).clamp(0.0, 1.0);
         // Halo
-        final haloR = st.size * 4.2;
-        _add(xf, rects, cols, x, y, haloR / 32, st.color.withValues(alpha: a * 0.45));
+        if (q > 0) {
+          final haloR = st.size * 4.2;
+          _add(
+            xf,
+            rects,
+            cols,
+            x,
+            y,
+            haloR / 32,
+            st.color.withValues(alpha: a * 0.45),
+          );
+        }
         // Core
-        _add(xf, rects, cols, x, y, st.size / 32 * 1.6, st.color.withValues(alpha: a));
+        _add(
+          xf,
+          rects,
+          cols,
+          x,
+          y,
+          st.size / 32 * 1.6,
+          st.color.withValues(alpha: a),
+        );
         // Cross flare on the brightest stars
-        if (li == 2 && tw > 0.85) {
-          _add(xf, rects, cols, x, y, st.size * 7 / 32,
-              st.color.withValues(alpha: (tw - 0.85) * 1.4));
+        if (q == 2 && li == 2 && tw > 0.85) {
+          _add(
+            xf,
+            rects,
+            cols,
+            x,
+            y,
+            st.size * 7 / 32,
+            st.color.withValues(alpha: (tw - 0.85) * 1.4),
+          );
         }
       }
     }
@@ -224,8 +271,15 @@ class _SpaceBackgroundPainter extends CustomPainter {
     }
   }
 
-  void _add(List<double> xf, List<double> rects, List<int> cols, double x,
-      double y, double scale, Color c) {
+  void _add(
+    List<double> xf,
+    List<double> rects,
+    List<int> cols,
+    double x,
+    double y,
+    double scale,
+    Color c,
+  ) {
     xf
       ..add(scale)
       ..add(0)
@@ -254,7 +308,12 @@ class _SpaceBackgroundPainter extends CustomPainter {
     final scale = drawW / img.width;
     final drawH = img.height * scale;
     final offset = (s.scroll * speedPx + yOffsetFrac * drawH) % drawH;
-    final src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
+    final src = Rect.fromLTWH(
+      0,
+      0,
+      img.width.toDouble(),
+      img.height.toDouble(),
+    );
     canvas.save();
     if (mirror) {
       canvas.translate(size.width, 0);

@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import 'package:pod_fighter/services/game_settings.dart';
+
 import 'vfx_textures.dart';
 
 /// GPU-friendly sprite batch. Collects tinted sprites per texture and draws
@@ -215,8 +217,19 @@ class VfxSystem extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Grafik Kalitesi: low / medium drop part of the decorative particles
+  /// (sparks, smoke, debris, trailing glow) and keep a smaller pool.
   void _add(_Particle p) {
-    if (_parts.length >= _maxParticles) _parts.removeAt(0);
+    final q = GameSettings.instance.graphicsQuality;
+    if (q < 2) {
+      final decorative = p.kind != _Kind.glow || p.life > 0.2;
+      final drop = q == 0 ? 0.5 : 0.25;
+      if (decorative && _rnd.nextDouble() < drop) return;
+    }
+    final cap = q == 0 ? 350 : (q == 1 ? 600 : _maxParticles);
+    while (_parts.length >= cap) {
+      _parts.removeAt(0);
+    }
     _parts.add(p);
   }
 
@@ -263,6 +276,9 @@ class VfxSystem extends ChangeNotifier {
         c1: const Color(0x00B01800),
       ));
     }
+
+    // Savaş Efektleri off: keep only the flash and fireball.
+    if (!GameSettings.instance.battleEffects) return;
 
     // 3) Sparks
     final sparks = (24 * s).clamp(12, 48).round();
@@ -340,6 +356,7 @@ class VfxSystem extends ChangeNotifier {
       size0: 18, size1: 30,
       c0: color.withValues(alpha: 0.7), c1: color.withValues(alpha: 0),
     ));
+    if (!GameSettings.instance.battleEffects) return;
     for (int i = 0; i < 7; i++) {
       // Fan out around "up" (the bullet's travel direction).
       final a = -pi / 2 + _rand(-1.5, 1.5);
@@ -357,6 +374,7 @@ class VfxSystem extends ChangeNotifier {
 
   /// Muzzle flash at a gun barrel.
   void muzzle(Offset at, Color color) {
+    if (!GameSettings.instance.battleEffects) return;
     _add(_Particle(
       kind: _Kind.glow, x: at.dx, y: at.dy, life: 0.09,
       size0: 16, size1: 8,
@@ -371,6 +389,7 @@ class VfxSystem extends ChangeNotifier {
       life: 0.12, size0: 11, size1: 4,
       c0: const Color(0xFFFFD080), c1: const Color(0x00FF4000),
     ));
+    if (!GameSettings.instance.battleEffects) return;
     _add(_Particle(
       kind: _Kind.smoke, x: at.dx + _rand(-3, 3), y: at.dy + 4,
       vx: _rand(-10, 10), vy: _rand(10, 30),

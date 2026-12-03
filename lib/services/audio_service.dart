@@ -1,10 +1,38 @@
 import 'package:audioplayers/audioplayers.dart';
 
+import 'game_settings.dart';
+
 class AudioService {
   // Singleton pattern
   static final AudioService _instance = AudioService._internal();
   factory AudioService() => _instance;
-  AudioService._internal();
+  AudioService._internal() {
+    GameSettings.instance.addListener(_onSettingsChanged);
+  }
+
+  double _lastMusicSetting = GameSettings.instance.musicVolume;
+
+  /// Music follows the settings slider live; at 0 the track is paused and it
+  /// resumes when the slider goes back up.
+  void _onSettingsChanged() {
+    final v = GameSettings.instance.musicVolume;
+    if (v == _lastMusicSetting) return;
+    final wasOff = _lastMusicSetting <= 0;
+    _lastMusicSetting = v;
+    _musicPlayer.setVolume(_musicVolume);
+    if (v <= 0) {
+      if (_isMusicPlaying) {
+        _musicPlayer.pause();
+        _isMusicPlaying = false;
+      }
+    } else if (wasOff && _currentMusic != null && soundEnabled) {
+      final track = _currentMusic!;
+      _currentMusic = null;
+      playMusic(track);
+    }
+  }
+
+  static double get _sfx => GameSettings.instance.sfxVolume;
 
   final AudioPlayer _audioPlayer = AudioPlayer();
   final AudioPlayer _buttonSoundPlayer = AudioPlayer();
@@ -17,29 +45,29 @@ class AudioService {
   // Getter for current music
   String? get currentMusicValue => _currentMusic;
 
-  // Ses seviyeleri
-  final double _musicVolume = 0.5; // %50
-  final double _buttonVolume = 0.5; // %50
+  // Ses seviyeleri: ayarlardaki kaydırıcılardan gelir
+  double get _musicVolume => 0.7 * GameSettings.instance.musicVolume;
+  double get _buttonVolume => 0.5 * _sfx;
 
   Future<void> playSound(String type) async {
-    if (!soundEnabled) return;
+    if (!soundEnabled || _sfx <= 0) return;
 
     switch (type) {
       case 'collect':
         try {
-          await _audioPlayer.setVolume(0.7);
+          await _audioPlayer.setVolume(0.7 * _sfx);
           await _audioPlayer.play(AssetSource('sounds/arcade-coin-sfx.wav'));
         } catch (_) {}
         break;
       case 'achievement':
         try {
-          await _audioPlayer.setVolume(0.9);
+          await _audioPlayer.setVolume(0.9 * _sfx);
           await _audioPlayer.play(AssetSource('sounds/arcade-coin-sfx.wav'));
         } catch (_) {}
         break;
       case 'tap':
         try {
-          await _audioPlayer.setVolume(0.5);
+          await _audioPlayer.setVolume(0.5 * _sfx);
           await _audioPlayer.play(AssetSource('sounds/arcade-coin-sfx.wav'));
         } catch (_) {}
         break;
@@ -49,7 +77,7 @@ class AudioService {
   }
 
   Future<void> playButtonSound() async {
-    if (!soundEnabled) return;
+    if (!soundEnabled || _sfx <= 0) return;
     await _buttonSoundPlayer.setVolume(_buttonVolume);
     await _buttonSoundPlayer.play(AssetSource('sounds/arcade-coin-sfx.wav'));
   }
@@ -74,7 +102,7 @@ class AudioService {
     await _musicPlayer.setReleaseMode(ReleaseMode.loop);
     await _musicPlayer.setVolume(_musicVolume);
 
-    if (soundEnabled) {
+    if (soundEnabled && GameSettings.instance.musicVolume > 0) {
       try {
         await _musicPlayer.play(AssetSource(musicFile));
         _isMusicPlaying = true;
@@ -100,7 +128,9 @@ class AudioService {
   }
 
   Future<void> resumeMusic() async {
-    if (_currentMusic != null && !_isMusicPlaying) {
+    if (_currentMusic != null &&
+        !_isMusicPlaying &&
+        GameSettings.instance.musicVolume > 0) {
       await _musicPlayer.resume();
       _isMusicPlaying = true;
     }

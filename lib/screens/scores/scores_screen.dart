@@ -1,3 +1,4 @@
+import 'package:pod_fighter/services/game_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:pod_fighter/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -54,7 +55,9 @@ class _ScoresScreenState extends State<ScoresScreen>
   Future<void> _playButtonSound() async {
     final prefs = await SharedPreferences.getInstance();
     final soundEnabled = prefs.getBool('soundEnabled') ?? true;
-    if (soundEnabled) {
+    final sfx = GameSettings.instance.sfxVolume;
+    if (soundEnabled && sfx > 0) {
+      _buttonSoundPlayer.setVolume(0.5 * sfx);
       _buttonSoundPlayer.play(AssetSource('sounds/arcade-coin-sfx.wav'));
     }
   }
