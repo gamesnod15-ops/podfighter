@@ -14,6 +14,9 @@ class FormationEnemy {
   double x;
   double y;
 
+  /// Bank angle while flying (radians, 0 = facing straight down).
+  double angle = 0;
+
   /// Mevcut can puanı
   int hp;
 

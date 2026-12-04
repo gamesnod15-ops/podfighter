@@ -28,7 +28,10 @@ class EnemyFormationLayer {
           top: enemy.y * screenHeight - enemy.size / 2,
           width: enemy.size,
           height: enemy.size,
-          child: Image.asset(enemy.assetPath, fit: BoxFit.contain),
+          child: Transform.rotate(
+            angle: enemy.angle,
+            child: Image.asset(enemy.assetPath, fit: BoxFit.contain),
+          ),
         ),
       );
     }
