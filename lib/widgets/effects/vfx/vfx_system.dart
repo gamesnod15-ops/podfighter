@@ -404,6 +404,39 @@ class VfxSystem extends ChangeNotifier {
     }
   }
 
+  /// Laser leaving a gun barrel: bright flash, a few sparks spraying
+  /// forward and a small puff of smoke that drifts back.
+  void muzzleBlast(Offset at, Color color) {
+    final x = at.dx, y = at.dy;
+    _add(_Particle(
+      kind: _Kind.glow, x: x, y: y, life: 0.08,
+      size0: 14, size1: 6,
+      c0: Color.lerp(color, Colors.white, 0.7)!, c1: color.withValues(alpha: 0),
+    ));
+    if (!GameSettings.instance.battleEffects) return;
+    for (int i = 0; i < 5; i++) {
+      final a = -pi / 2 + _rand(-0.7, 0.7);
+      final sp = _rand(120, 260);
+      _add(_Particle(
+        kind: _Kind.spark, x: x, y: y,
+        vx: cos(a) * sp, vy: sin(a) * sp,
+        life: _rand(0.08, 0.18), drag: 0.88,
+        size0: 1.3, size1: 0.4,
+        c0: Color.lerp(color, const Color(0xFFFFE8A0), 0.6)!,
+        c1: color.withValues(alpha: 0),
+        stretch: 0.03,
+      ));
+    }
+    _add(_Particle(
+      kind: _Kind.smoke, x: x + _rand(-2, 2), y: y + 2,
+      vx: _rand(-8, 8), vy: _rand(25, 50),
+      life: _rand(0.35, 0.55), drag: 0.93,
+      size0: _rand(2.5, 4), size1: _rand(9, 13),
+      rot: _rnd.nextDouble() * pi * 2, vrot: _rand(-1.5, 1.5),
+      c0: const Color(0x66B8BEC8), c1: const Color(0x00707080),
+    ));
+  }
+
   /// Muzzle flash at a gun barrel.
   void muzzle(Offset at, Color color) {
     if (!GameSettings.instance.battleEffects) return;

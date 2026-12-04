@@ -5,6 +5,7 @@ class Bullet {
   final String type; // laser1-4 (ana silah), green, red, purple, orange (kart)
   final int damage;
   final bool isCrit;
+  final double lengthScale; // her lazerin boyu biraz farklı
 
   Bullet({
     required this.xPosition,
@@ -13,5 +14,6 @@ class Bullet {
     this.type = 'blue',
     this.damage = 1,
     this.isCrit = false,
+    this.lengthScale = 1.0,
   });
 }

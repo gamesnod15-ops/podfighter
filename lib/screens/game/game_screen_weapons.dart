@@ -4,11 +4,9 @@ part of 'game_screen.dart';
 //
 // Lasers are thin, fast, glowing bolts fired from the ship's wing cannons.
 // The weapon upgrade level (1..10) decides the look and the firing pattern:
-// Wings always take turns (right, then left, then right...).
-//   L1-2  single red bolt from the firing wing
-//   L3-5  two bolts per volley: wing + inner cannon on the firing side
-//   L6-8  same, brighter and faster
-//   L9-10 same + a heavy centre bolt every second volley
+// One bolt per shot; the wings take turns (right, then left, ...).
+// Higher levels: thicker, faster, brighter bolts and a shorter gap
+// (L1-2 red, L3-5 red-orange, L6-9 hot orange, L10 heavy pink-red).
 // Enemy ships fire green bolts from alternating wings.
 
 final Paint _laserGlowPaint = Paint()
@@ -113,12 +111,12 @@ extension _GameScreenWeaponsExt on _GameScreenState {
     final lvl = _weaponLevel.clamp(1, 10);
     // Time-based fire rate: higher weapon levels fire faster.
     final intervalMs = lvl >= 9
-        ? 210
+        ? 150
         : lvl >= 6
-        ? 240
+        ? 175
         : lvl >= 3
-        ? 270
-        : 300;
+        ? 200
+        : 230;
     final now = _fireClock.elapsedMilliseconds;
     if (now - _lastFireFrame < intervalMs) return;
     _lastFireFrame = now;
@@ -133,10 +131,7 @@ extension _GameScreenWeaponsExt on _GameScreenState {
     double ny(double py) => py / H;
 
     final wingDx = sw * 0.40;
-    final innerDx = sw * 0.18;
     final wingY = ny(cy - sw * 0.04);
-    final innerY = ny(cy - sw * 0.28);
-    final noseY = ny(cy - sw * 0.5);
 
     final String type = lvl >= 10
         ? 'laser4'
@@ -154,12 +149,13 @@ extension _GameScreenWeaponsExt on _GameScreenState {
         : 0.022;
 
     final (:int damage, :bool isCrit) = _calcBulletDamage();
-    int part(double f) => max(1, (damage * f).round());
 
     final shots = <Bullet>[];
+    final rng = Random();
     void shot(double px, double y, int dmg, {String? t, double? sp}) {
       shots.add(
         Bullet(
+          lengthScale: 0.7 + rng.nextDouble() * 0.6,
           xPosition: nx(px),
           yPosition: y,
           speed: sp ?? speed,
@@ -170,21 +166,12 @@ extension _GameScreenWeaponsExt on _GameScreenState {
       );
     }
 
-    // Wings always take turns: one volley from the right wing, the next
-    // from the left, and so on. Upgrades add guns on the firing side.
+    // Exactly one bolt per shot; the wings take turns: right, left,
+    // right... Upgrades make the bolt stronger, faster and brighter and
+    // shorten the gap between shots.
     _lastFiredLeft = !_lastFiredLeft;
     final side = _lastFiredLeft ? -1.0 : 1.0;
-    if (lvl <= 2) {
-      shot(cx + side * wingDx, wingY, damage);
-    } else {
-      // Wing cannon + inner cannon on the same side.
-      shot(cx + side * wingDx, wingY, part(0.6));
-      shot(cx + side * innerDx, innerY, part(0.6));
-      if (lvl >= 9 && _bulletFrameCount.isEven) {
-        // Heavy centre bolt every second volley.
-        shot(cx, noseY, part(0.8), t: 'laser4', sp: 0.03);
-      }
-    }
+    shot(cx + side * wingDx, wingY, damage);
 
     // Weapon Storm card: extra coloured side cannons.
     final int wsLevel = _cards.has(CardId.weaponStorm)
@@ -202,7 +189,7 @@ extension _GameScreenWeaponsExt on _GameScreenState {
 
     _setState_(() => _bullets.addAll(shots));
     for (final b in shots) {
-      _vfx.muzzle(
+      _vfx.muzzleBlast(
         Offset(W * b.xPosition, H * b.yPosition),
         _laserStyle(b.type).color,
       );
@@ -244,7 +231,7 @@ extension _GameScreenWeaponsExt on _GameScreenState {
     for (final b in _bullets) {
       final st = _laserStyle(b.type);
       final head = Offset(size.width * b.xPosition, size.height * b.yPosition);
-      final len = st.length * (b.isCrit ? 1.2 : 1.0);
+      final len = st.length * b.lengthScale * (b.isCrit ? 1.2 : 1.0);
       _drawLaser(
         canvas,
         head,
