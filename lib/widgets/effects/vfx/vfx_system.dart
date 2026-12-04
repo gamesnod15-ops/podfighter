@@ -521,6 +521,60 @@ class VfxSystem extends ChangeNotifier {
     ));
   }
 
+  /// A burning engine: big flickering tongues of fire streaming back from
+  /// [at], with a hot core and thick dark smoke. Call every frame.
+  /// [power] 0..1 grows the fire as the ship gets more damaged.
+  void engineFire(Offset at, {double power = 1, double size = 1}) {
+    final k = size * (0.7 + power * 0.8);
+    // Hot white-yellow core at the nozzle.
+    _add(_Particle(
+      kind: _Kind.glow, x: at.dx + _rand(-2, 2), y: at.dy,
+      vx: _rand(-10, 10), vy: _rand(60, 120),
+      life: _rand(0.08, 0.14),
+      size0: _rand(10, 14) * k, size1: 4 * k,
+      c0: const Color(0xFFFFF6D0), c1: const Color(0x00FFC040),
+    ));
+    // Fire tongues: yellow -> orange -> deep red, licking backwards.
+    final n = 2 + (power * 2).round();
+    for (int i = 0; i < n; i++) {
+      final yellow = _rnd.nextDouble() < 0.4;
+      _add(_Particle(
+        kind: _Kind.glow,
+        x: at.dx + _rand(-5, 5) * k, y: at.dy + _rand(0, 6),
+        vx: _rand(-28, 28) * k, vy: _rand(150, 300) * (0.8 + power * 0.5),
+        life: _rand(0.22, 0.42) * (0.8 + power * 0.5), drag: 0.95,
+        size0: _rand(9, 15) * k, size1: _rand(18, 30) * k,
+        c0: yellow ? const Color(0xF0FFD25A) : const Color(0xF0FF7A1E),
+        c1: const Color(0x00B01400),
+      ));
+    }
+    // Flying embers.
+    if (_rnd.nextDouble() < 0.5 + power * 0.4) {
+      final a = pi / 2 + _rand(-0.9, 0.9);
+      final sp = _rand(120, 320);
+      _add(_Particle(
+        kind: _Kind.spark, x: at.dx, y: at.dy,
+        vx: cos(a) * sp, vy: sin(a) * sp,
+        life: _rand(0.25, 0.55), drag: 0.93,
+        size0: 2.6, size1: 0.8,
+        c0: const Color(0xFFFFE9A0), c1: const Color(0x00FF4A00),
+        stretch: 0.045,
+      ));
+    }
+    // Thick black-grey smoke rolling off the fire.
+    if (_rnd.nextDouble() < 0.35 + power * 0.45) {
+      _add(_Particle(
+        kind: _Kind.smoke,
+        x: at.dx + _rand(-6, 6), y: at.dy + _rand(14, 26) * k,
+        vx: _rand(-22, 22), vy: _rand(110, 190),
+        life: _rand(0.9, 1.5), drag: 0.96,
+        size0: _rand(10, 15) * k, size1: _rand(38, 60) * k,
+        rot: _rnd.nextDouble() * pi * 2, vrot: _rand(-1.2, 1.2),
+        c0: const Color(0xC8463E3C), c1: const Color(0x00202024),
+      ));
+    }
+  }
+
   /// A small grey smoke puff, e.g. when an engine dies.
   void engineSmoke(Offset at, {double scale = 1}) {
     _add(_Particle(

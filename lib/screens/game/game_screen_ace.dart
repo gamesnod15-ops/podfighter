@@ -147,23 +147,39 @@ extension _GameScreenAceExt on _GameScreenState {
     }
     if (_ace == null) return;
 
-    // Damage effects: smoke when hurt, fire and heavy smoke when badly hurt.
+    // Damage effects: below 75% HP the engines catch fire and burn
+    // harder as the ship gets weaker; badly hurt ships also get small
+    // explosions popping on the hull.
     final frac = a.hp / a.maxHp;
-    if (frac < 0.7) {
+    if (frac < 0.75) {
+      final power = ((0.75 - frac) / 0.75).clamp(0.0, 1.0);
+      final w = a.width;
+      final tailY = a.pos.dy + a.height * 0.40;
+      final size = 0.8 + a.tier * 0.25;
+      // Centre engine always burns; side engines join as damage grows.
+      _vfx.engineFire(Offset(a.pos.dx, tailY), power: power, size: size);
+      if (power > 0.3) {
+        _vfx.engineFire(Offset(a.pos.dx - w * 0.2, tailY - 4),
+            power: power, size: size * 0.8);
+      }
+      if (power > 0.55) {
+        _vfx.engineFire(Offset(a.pos.dx + w * 0.2, tailY - 4),
+            power: power, size: size * 0.8);
+      }
+      // Smoke leaking from the hull.
       a.fxAcc += 0.016;
-      final every = frac < 0.35 ? 0.025 : 0.05;
+      final every = frac < 0.35 ? 0.05 : 0.1;
       while (a.fxAcc >= every) {
         a.fxAcc -= every;
         final spot =
             a.pos +
             Offset(
-              (random.nextDouble() - 0.5) * a.width * 0.6,
-              a.height * (0.1 + random.nextDouble() * 0.3),
+              (random.nextDouble() - 0.5) * w * 0.6,
+              a.height * (random.nextDouble() * 0.3 - 0.1),
             );
-        _vfx.engineSmoke(spot, scale: frac < 0.35 ? 2.4 : 1.7);
-        if (frac < 0.35) {
-          _vfx.thruster(spot, const Color(0xFFFF7A1E), strength: 1.4);
-          _vfx.thruster(spot, const Color(0xFFFFD04A), strength: 0.6);
+        _vfx.engineSmoke(spot, scale: 1.4 + power);
+        if (frac < 0.35 && random.nextDouble() < 0.25) {
+          _vfx.explosion(spot, scale: 0.35);
         }
       }
     }
