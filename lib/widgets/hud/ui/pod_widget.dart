@@ -155,5 +155,5 @@ class PodWidgetWarship {
   PodWidgetWarship._();
 
   /// On-screen width of the warship sprite (logical px).
-  static const double width = 86;
+  static const double width = 72;
 }

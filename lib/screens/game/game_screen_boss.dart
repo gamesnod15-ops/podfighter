@@ -337,21 +337,30 @@ extension _GameScreenBossExt on _GameScreenState {
         continue;
       }
 
-      // Pod ile çarpışma kontrolü
+      // Pod / kalkan ile çarpışma kontrolü
       final double projCenterX = proj.x;
-      final double podCenterX = _podPositionX + 15.0 / screenW;
+      final double podCenterX = _podPositionX + 12.0 / screenW;
       final double xThresh = 35.0 / screenW;
+      final projPx = Offset(
+        _screenSize.width * proj.x,
+        _screenSize.height * proj.y,
+      );
+      final bool shieldUp = _shieldController?.isAvailable ?? false;
+      final bool touching = shieldUp
+          ? (projPx - _podCenter()).distance < _shieldRadius
+          : proj.y > 0.78 && (projCenterX - podCenterX).abs() < xThresh;
 
-      if (proj.y > 0.78 && (projCenterX - podCenterX).abs() < xThresh) {
+      if (touching) {
         toRemove.add(proj);
         podWasHit = true;
-        // Kalkan varsa kullan
-        if (_shieldController!.consume()) {
-          // Kalkanı storage'da da tüketülmüş olarak işaretle
-          LivesDataService.consumeShieldToday();
-          if (_cards.levelOf(CardId.shieldRegen) >= 5) {
-            _shieldController!.grant();
-          }
+        // Kalkan varsa hasarı kalkan canından düş
+        final double shieldDmg = proj.type == 'bomb'
+            ? 34
+            : proj.type == 'missile'
+            ? 25
+            : 15;
+        if (_shieldTakeHit(shieldDmg, projPx)) {
+          // kalkan darbeyi aldı
         } else {
           // Kalkan yoksa pod HP'yi azalt
           if (_podHP != null && _podHP! > 0) {

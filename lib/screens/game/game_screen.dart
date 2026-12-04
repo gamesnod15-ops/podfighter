@@ -14,7 +14,6 @@ import 'package:pod_fighter/services/data/storage/lives_data_service.dart';
 import 'package:pod_fighter/services/data/storage/preference_data_service.dart';
 import 'package:pod_fighter/services/data/storage/score_data_service.dart';
 import 'package:pod_fighter/game_systems/enemy_formation_system.dart';
-import 'package:pod_fighter/entities/enemies/enemy_type.dart';
 import 'package:pod_fighter/entities/enemies/formation_enemy.dart';
 import 'package:pod_fighter/widgets/game/enemy_formation_layer.dart';
 import 'package:pod_fighter/widgets/effects/background/space_background.dart';
@@ -53,6 +52,7 @@ part 'game_screen_game_loop.dart';
 part 'game_screen_lifecycle.dart';
 part 'game_screen_extensions.dart';
 part 'game_screen_vfx.dart';
+part 'game_screen_weapons.dart';
 
 class GameScreen extends StatefulWidget {
   final DistanceGoalSystem? goalSystem;
@@ -96,8 +96,16 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   // === WEAPON SYSTEM ===
   int _weaponLevel = 0; // loaded from storage; >= 1 means pod shoots
   final List<Bullet> _bullets = [];
-  int _bulletFrameCount = 0;
-  int _lastFireFrame = 0;
+  int _bulletFrameCount = 0; // volley counter
+  int _lastFireFrame = -100000; // ms on [_fireClock] of the last volley
+  final Stopwatch _fireClock = Stopwatch()..start();
+  int _holdDir = 0; // held on-screen move arrow: -1 left, 1 right, 0 none
+
+  // Energy shield visuals
+  double _shieldHitTime = -10; // vfx time of the last shield hit
+  Offset _shieldHitAt = Offset.zero; // hit direction relative to the ship
+  double _shieldUpTime = -10; // vfx time the shield was last raised
+  bool _shieldWasUp = false;
   bool _lastFiredLeft = false; // hangi namlu son ates etti
 
   // === ROCKET LAUNCHER ===
@@ -252,6 +260,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     final steps = stepMs / 16.667;
     _movementTimer = Timer.periodic(Duration(milliseconds: stepMs), (timer) {
       if (mounted) {
+        _applyHeldArrow();
         setState(() {
           _podPositionY -= 0.01 * steps; // Move upward gradually
           if (_podPositionY < -0.1) {
@@ -263,7 +272,16 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           final follow = 0.08 + 0.2 * settings.sensitivity;
           final dx = _targetPodX - _podPositionX;
           _podPositionX += dx * (1 - pow(1 - follow, steps));
-          _podPositionX = _podPositionX.clamp(0.05, 0.95);
+          // Keep the whole ship (and its shield) on screen.
+          if (_screenSize.width > 0) {
+            final w = _screenSize.width;
+            final half = _shipWidth * 0.62;
+            final minX = ((half - 12) / w).clamp(0.0, 0.5);
+            final maxX = ((w - half - 12) / w).clamp(0.5, 1.0);
+            _podPositionX = _podPositionX.clamp(minX, maxX);
+          } else {
+            _podPositionX = _podPositionX.clamp(0.05, 0.95);
+          }
 
           // 🎯 yumuşak eğim (lerp)
           double currentZ = _podRoll;
@@ -325,6 +343,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           // movement timer interpolate smoothly toward it.
           onPanDown: (details) {
             if (_showCardSelection || _showLevelOver) return;
+            if (_holdDir != 0) return; // a move arrow is held
             if (_uiTouched) return;
             _targetPodX = (details.localPosition.dx / screenW).clamp(
               0.05,
@@ -334,6 +353,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           },
           onPanUpdate: (details) {
             if (_showCardSelection || _showLevelOver) return;
+            if (_holdDir != 0) return; // a move arrow is held
             if (_uiTouched) return;
             _targetPodX = (details.localPosition.dx / screenW).clamp(
               0.05,
@@ -349,6 +369,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           },
           onTapDown: (details) {
             if (_showCardSelection || _showLevelOver) return;
+            if (_holdDir != 0) return; // a move arrow is held
             if (_uiTouched) {
               _uiTouched = false;
               return;
@@ -417,7 +438,9 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                                   roll: _podRoll,
                                   engineOn: !_engineOff,
                                   shieldAsset: 'assets/images/pod-shield.png',
-                                  shieldVisible: available,
+                                  // The shield is drawn as a live energy
+                                  // barrier in the VFX layer instead.
+                                  shieldVisible: false,
                                   shieldScale: 1.08,
                                   shieldOpacity: 0.9,
                                   skinAsset: _activeSkinAsset,
@@ -673,7 +696,10 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                     ),
                   ),
                 // Boss mermileri
-                ..._bossProjectiles.map((proj) {
+                // (laser bolts are drawn by the VFX layer)
+                ..._bossProjectiles.where((p) => p.type != 'laser').map((
+                  proj,
+                ) {
                   Gradient grad;
                   double projW, projH;
                   List<BoxShadow> projShadows;
@@ -818,10 +844,18 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                 Positioned.fill(child: IgnorePointer(child: _buildDrones())),
               // === HUD — always on top of all game objects ===
               // === ROCKET HUD (bottom-right) ===
+              // === MOVE ARROWS (bottom-left / bottom-right) ===
+              if (!_preRun &&
+                  !_showLevelOver &&
+                  !_showCardSelection &&
+                  !_podDead) ...[
+                Positioned(left: 14, bottom: 14, child: _buildMoveArrow(-1)),
+                Positioned(right: 14, bottom: 14, child: _buildMoveArrow(1)),
+              ],
               if (_rocketLevel >= 1 && !_showLevelOver && !_preRun)
                 Positioned(
-                  bottom: 16,
-                  right: 16,
+                  top: screenH * 0.5 - 18,
+                  right: 8,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,

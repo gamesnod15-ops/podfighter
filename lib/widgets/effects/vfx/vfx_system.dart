@@ -177,6 +177,10 @@ class VfxSystem extends ChangeNotifier {
   void Function(VfxBatch batch)? underBuilder;
   void Function(VfxBatch batch)? overBuilder;
 
+  /// Free-form canvas drawing on top of everything in the "over" layer
+  /// (laser beams, the energy shield).
+  void Function(Canvas canvas)? overPainter;
+
   bool get hasParticles => _parts.isNotEmpty || _rings.isNotEmpty;
 
   void clear() {
@@ -372,6 +376,34 @@ class VfxSystem extends ChangeNotifier {
     }
   }
 
+  /// Energy shield collapsing: a bright flash, an expanding ring and
+  /// shards of light flying outward from the shield's rim.
+  void shieldBreak(Offset at, double radius, Color color) {
+    final x = at.dx, y = at.dy;
+    _add(_Particle(
+      kind: _Kind.glow, x: x, y: y, life: 0.25,
+      size0: radius * 1.2, size1: radius * 2.2,
+      c0: Color.lerp(color, Colors.white, 0.5)!, c1: color.withValues(alpha: 0),
+    ));
+    _rings.add(_Ring(x, y, radius * 0.9, radius * 2.4, 0.45, 3.0,
+        color.withValues(alpha: 0.9)));
+    _rings.add(_Ring(x, y, radius * 0.7, radius * 1.6, 0.3, 2.0,
+        const Color(0xCCFFFFFF)));
+    for (int i = 0; i < 26; i++) {
+      final a = i / 26 * pi * 2 + _rand(-0.1, 0.1);
+      final sp = _rand(140, 330);
+      _add(_Particle(
+        kind: _Kind.spark,
+        x: x + cos(a) * radius, y: y + sin(a) * radius,
+        vx: cos(a) * sp, vy: sin(a) * sp,
+        life: _rand(0.25, 0.5), drag: 0.9,
+        size0: 2.0, size1: 0.6,
+        c0: Color.lerp(color, Colors.white, 0.6)!, c1: color.withValues(alpha: 0),
+        stretch: 0.05,
+      ));
+    }
+  }
+
   /// Muzzle flash at a gun barrel.
   void muzzle(Offset at, Color color) {
     if (!GameSettings.instance.battleEffects) return;
@@ -536,6 +568,7 @@ class VfxPainter extends CustomPainter {
     system._drawSparksAndRings(canvas, embers);
     batch.flushAdditive(canvas);
     embers.flushAdditive(canvas);
+    system.overPainter?.call(canvas);
   }
 
   @override

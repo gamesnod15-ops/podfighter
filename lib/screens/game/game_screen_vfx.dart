@@ -7,6 +7,7 @@ extension _GameScreenVfxExt on _GameScreenState {
     VfxTextures.ensureLoaded();
     _vfx.underBuilder = _buildVfxUnder;
     _vfx.overBuilder = _buildVfxOver;
+    _vfx.overPainter = _paintOverCanvas;
     _vfxTicker = createTicker((elapsed) {
       final dt = (elapsed - _vfxLastTick).inMicroseconds / 1e6;
       // FPS limit: skip frames until a full frame interval has passed.
@@ -110,41 +111,8 @@ extension _GameScreenVfxExt on _GameScreenState {
     ];
   }
 
-  static const Color _cBlue = Color(0xFF2E8BFF);
-  static const Color _cGreen = Color(0xFF2EFF7A);
-  static const Color _cRed = Color(0xFFFF2E3E);
-  static const Color _cPurple = Color(0xFFB04DFF);
-  static const Color _cOrange = Color(0xFFFF8A1E);
 
-  Color _bulletColor(String type) {
-    switch (type) {
-      case 'green':
-        return _cGreen;
-      case 'red':
-        return _cRed;
-      case 'purple':
-        return _cPurple;
-      case 'orange':
-        return _cOrange;
-      default:
-        return _cBlue;
-    }
-  }
-
-  double _bulletLength(String type) {
-    switch (type) {
-      case 'green':
-        return 30;
-      case 'red':
-        return 50;
-      case 'purple':
-        return 32;
-      case 'orange':
-        return 38;
-      default:
-        return 44;
-    }
-  }
+  Color _bulletColor(String type) => _laserStyle(type).color;
 
   /// Visual width (px) of a falling object sprite (matches the build code).
   double _objVisualWidth(String path) {
@@ -301,21 +269,8 @@ extension _GameScreenVfxExt on _GameScreenState {
     if (size.isEmpty) return;
     final t = _vfx.time;
 
-    // Player plasma bolts.
-    for (final bullet in _bullets) {
-      final c = _bulletColor(bullet.type);
-      final len = _bulletLength(bullet.type) * (bullet.isCrit ? 1.25 : 1.0);
-      final x = size.width * bullet.xPosition;
-      final y = size.height * bullet.yPosition;
-      b.bolt(x, y - 10, len * 2.3, c);
-      b.bolt(x, y - 4, len * 1.4, c);
-      b.core(x, y, len * 1.1, Color.lerp(c, Colors.white, 0.75)!);
-      b.glow(x, y + 4, 26, c.withValues(alpha: 0.8));
-      b.glow(x, y + 3, 12, Colors.white);
-      if (bullet.isCrit) {
-        b.glow(x, y + 6, 22, const Color(0xFFFFE066).withValues(alpha: 0.6));
-      }
-    }
+    // Player and enemy lasers are drawn on the canvas layer
+    // (_paintOverCanvas in game_screen_weapons.dart).
 
     // Rocket engines.
     for (final r in _rockets) {
@@ -324,21 +279,6 @@ extension _GameScreenVfxExt on _GameScreenState {
       final flick = 0.85 + 0.15 * sin(t * 40);
       b.glow(x, y, 16 * flick, const Color(0xFFFFA040));
       b.flame(x, y, 26 * flick, const Color(0xFFFFC070));
-    }
-
-    // Enemy energy shots (glowing orbs).
-    final f = _enemyFormation;
-    if (f != null && f.isHighType) {
-      final c = f.enemyType == EnemyType.highBlue
-          ? const Color(0xFF44AAFF)
-          : const Color(0xFF88FF44);
-      for (final eb in f.enemyBullets) {
-        final x = size.width * eb.x;
-        final y = size.height * eb.y;
-        b.glow(x, y, 16, c.withValues(alpha: 0.9));
-        b.glow(x, y, 6, Colors.white);
-        b.bolt(x, y - 22, 34, c.withValues(alpha: 0.5));
-      }
     }
   }
 }

@@ -1,17 +1,56 @@
 import 'package:flutter/material.dart';
 
+/// Result of a hit against the energy shield.
+enum ShieldAbsorb {
+  /// No shield was up: the hit goes through to the ship.
+  none,
+
+  /// The shield took the hit and is still standing.
+  absorbed,
+
+  /// The shield took the hit and collapsed.
+  broken,
+}
+
+/// The ship's energy shield. It has its own health: each hit drains it, and
+/// it only collapses when the health reaches zero.
 class ShieldController {
+  /// Full shield health.
+  static const double maxHp = 100.0;
+
   final ValueNotifier<bool> available = ValueNotifier<bool>(false);
+
+  /// Remaining shield health (0..[maxHp]).
+  double hp = 0;
 
   bool get isAvailable => available.value;
 
+  /// Shield health as a fraction (0..1).
+  double get fraction => (hp / maxHp).clamp(0.0, 1.0);
+
+  /// Raises a fresh, full-strength shield.
   void grant() {
+    hp = maxHp;
     available.value = true;
+  }
+
+  /// Applies [damage] to the shield. Returns whether the shield blocked the
+  /// hit, and whether it collapsed because of it.
+  ShieldAbsorb absorb(double damage) {
+    if (!available.value) return ShieldAbsorb.none;
+    hp -= damage;
+    if (hp <= 0.5) {
+      hp = 0;
+      available.value = false;
+      return ShieldAbsorb.broken;
+    }
+    return ShieldAbsorb.absorbed;
   }
 
   /// Returns true if a shield was available and is now consumed.
   bool consume() {
     if (available.value) {
+      hp = 0;
       available.value = false;
       return true;
     }
@@ -19,6 +58,7 @@ class ShieldController {
   }
 
   void deactivate() {
+    hp = 0;
     available.value = false;
   }
 

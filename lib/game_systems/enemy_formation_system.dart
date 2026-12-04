@@ -123,7 +123,7 @@ class EnemyFormationSystem {
       enemyBullets.removeWhere((b) => b.y > 1.1);
       for (int i = 0; i < enemyBullets.length; i++) {
         final b = enemyBullets[i];
-        enemyBullets[i] = (id: b.id, x: b.x, y: b.y + 0.008, speed: b.speed);
+        enemyBullets[i] = (id: b.id, x: b.x, y: b.y + b.speed, speed: b.speed);
       }
     } else {
       _formationY += speed * deltaTime;
@@ -135,14 +135,20 @@ class EnemyFormationSystem {
     }
   }
 
+  /// Which wing cannon fires next (enemies alternate left / right).
+  bool _leftWing = false;
+
+  /// Each enemy fires one fast green laser bolt from a wing cannon; the
+  /// wings take turns from volley to volley.
   void _fireEnemyBullets() {
+    _leftWing = !_leftWing;
     for (final e in enemies) {
       if (!e.isAlive || e.y < 0.0 || e.y > 1.1) continue;
       enemyBullets.add((
         id: _bulletIdCounter++,
-        x: e.x,
+        x: e.x + (_leftWing ? -0.03 : 0.03),
         y: e.y + 0.04,
-        speed: 0.008,
+        speed: 0.012,
       ));
     }
   }

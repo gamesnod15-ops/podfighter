@@ -59,21 +59,15 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             object.yPosition > 0.78 &&
             (objCenterX - podCenterX).abs() < xThreshold) {
           if (isDanger) {
-            // Kalkan varsa tüket ve nesneyi sıfırla (oyunu bitirme)
-            if (_shieldController != null && _shieldController!.consume()) {
-              // Kalkanı storage'da da tüketülmüş olarak işaretle
-              HapticService.lightVibration();
-              LivesDataService.consumeShieldToday();
-              if (_cards.levelOf(CardId.shieldRegen) >= 5) {
-                _shieldController!.grant();
-              }
+            // Kalkan varsa hasarı kalkan canından düş ve nesneyi sıfırla
+            // (oyunu bitirme). Kalkan tek çarpmada değil, canı bitince kırılır.
+            final isStation = path.contains('station');
+            if (_shieldTakeHit(
+              isStation ? 50 : 34,
+              _objCenterPx(object),
+            )) {
               // Nesne kalkana çarptığı yerde patlar, sonra sıfırlanır.
               _explodeObject(object, scale: 1.1);
-              _vfx.explosion(
-                _podCenter().translate(0, -30),
-                scale: 0.7,
-                tint: const Color(0xFF7FD4FF),
-              );
               object.yPosition = -0.2;
               object.xPosition = _safeRandomX(random);
               object.rotationSpeed =
@@ -756,9 +750,18 @@ extension _GameScreenGameLoopExt on _GameScreenState {
               h.takeDamage(h.config.hp); // ani ölüm
               _spawnRockExplosion(h.x, h.y, scale: 1.2);
             }
-            _destroyShip();
-            AudioService().playSound('fail');
-            endNow = true;
+            final h0 = hits.first;
+            final blocked = _shieldTakeHit(
+              60.0 * hits.length,
+              Offset(_screenSize.width * h0.x, _screenSize.height * h0.y),
+            );
+            if (blocked) {
+              _triggerPodHitFlash();
+            } else {
+              _destroyShip();
+              AudioService().playSound('fail');
+              endNow = true;
+            }
           }
 
           // Mermi-düşman çarpışması
@@ -794,31 +797,50 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             });
           }
 
-          // High-tip düşman mermilerinin pod çarpışması
-          if (_enemyFormation!.isHighType &&
-              _enemyFormation!.enemyBullets.isNotEmpty) {
-            const double podHalfNorm = 24.0 / 400.0; // ~pod yarıçapı normalize
-            final bool hit = _enemyFormation!.enemyBullets.any(
-              (eb) =>
-                  (eb.x - _podPositionX).abs() < podHalfNorm &&
-                  eb.y > 0.82 &&
-                  eb.y < 0.96,
-            );
-            if (hit && !endNow) {
-              if (_shieldController != null && _shieldController!.consume()) {
-                LivesDataService.consumeShieldToday();
-                HapticService.lightVibration();
-                _enemyFormation!.enemyBullets.clear();
-                _vfx.explosion(
-                  _podCenter().translate(0, -30),
-                  scale: 0.7,
-                  tint: const Color(0xFF7FD4FF),
+          // High-tip düşman lazerlerinin pod / kalkan çarpışması
+          if (_enemyFormation != null &&
+              _enemyFormation!.isHighType &&
+              _enemyFormation!.enemyBullets.isNotEmpty &&
+              !endNow) {
+            final c = _podCenter();
+            final shieldUp = _shieldController?.isAvailable ?? false;
+            final rad = _shieldRadius;
+            final hitIds = <int>{};
+            for (final eb in _enemyFormation!.enemyBullets) {
+              final p = Offset(
+                _screenSize.width * eb.x,
+                _screenSize.height * eb.y,
+              );
+              final d = p - c;
+              final touching = shieldUp
+                  ? d.distance < rad
+                  : d.dx.abs() < _shipWidth * 0.34 && d.dy.abs() < 30;
+              if (touching) hitIds.add(eb.id);
+            }
+            if (hitIds.isNotEmpty) {
+              final hitBullets = _enemyFormation!.enemyBullets
+                  .where((b) => hitIds.contains(b.id))
+                  .toList();
+              _enemyFormation!.enemyBullets.removeWhere(
+                (b) => hitIds.contains(b.id),
+              );
+              bool shipHit = false;
+              for (final eb in hitBullets) {
+                final p = Offset(
+                  _screenSize.width * eb.x,
+                  _screenSize.height * eb.y,
                 );
-                _triggerPodHitFlash();
-              } else {
+                if (!_shieldTakeHit(25, p)) {
+                  shipHit = true;
+                  break;
+                }
+              }
+              if (shipHit) {
                 _destroyShip();
                 AudioService().playSound('fail');
                 endNow = true;
+              } else {
+                _triggerPodHitFlash();
               }
             }
           }
@@ -831,117 +853,6 @@ extension _GameScreenGameLoopExt on _GameScreenState {
         if (!mounted) return;
         _endGame();
       });
-    }
-  }
-
-  void _tryFire() {
-    final bool bossDialoguePause =
-        _bossPhase == BossPhase.entering ||
-        _bossPhase == BossPhase.dialogue ||
-        _bossPhase == BossPhase.fightEntry;
-    if (_weaponLevel < 1 ||
-        _isEnding ||
-        _preRun ||
-        bossDialoguePause ||
-        _podDead) {
-      return;
-    }
-
-    _bulletFrameCount++;
-    if (_bulletFrameCount - _lastFireFrame < 20) return;
-    _lastFireFrame = _bulletFrameCount;
-
-    final screenH = MediaQuery.of(context).size.height;
-    final spawnY = (screenH - 130) / screenH;
-    _lastFiredLeft = !_lastFiredLeft;
-    final int wsLevel = _cards.has(CardId.weaponStorm)
-        ? _cards.levelOf(CardId.weaponStorm)
-        : 0;
-    final (:int damage, :bool isCrit) = _calcBulletDamage();
-    final int bulletDmg = damage;
-    final int firstNew = _bullets.length;
-    _setState_(() {
-      _bullets.add(
-        Bullet(
-          xPosition: _lastFiredLeft
-              ? _podPositionX - 0.03
-              : _podPositionX + 0.03,
-          yPosition: spawnY,
-          type: 'blue',
-          damage: bulletDmg,
-          isCrit: isCrit,
-        ),
-      );
-      if (wsLevel >= 1) {
-        _bullets.add(
-          Bullet(
-            xPosition: _lastFiredLeft
-                ? _podPositionX - 0.06
-                : _podPositionX + 0.06,
-            yPosition: spawnY,
-            type: 'green',
-            damage: bulletDmg,
-            isCrit: isCrit,
-          ),
-        );
-      }
-      if (wsLevel >= 2) {
-        _bullets.add(
-          Bullet(
-            xPosition: _lastFiredLeft
-                ? _podPositionX - 0.09
-                : _podPositionX + 0.09,
-            yPosition: spawnY,
-            speed: 0.016,
-            type: 'red',
-            damage: bulletDmg,
-            isCrit: isCrit,
-          ),
-        );
-      }
-      if (wsLevel >= 3) {
-        _bullets.add(
-          Bullet(
-            xPosition: _lastFiredLeft
-                ? _podPositionX - 0.13
-                : _podPositionX + 0.13,
-            yPosition: spawnY,
-            type: 'purple',
-            damage: bulletDmg,
-            isCrit: isCrit,
-          ),
-        );
-      }
-      if (wsLevel >= 4) {
-        _bullets.add(
-          Bullet(
-            xPosition: _podPositionX - 0.17,
-            yPosition: spawnY,
-            type: 'orange',
-            damage: bulletDmg,
-            isCrit: isCrit,
-          ),
-        );
-        _bullets.add(
-          Bullet(
-            xPosition: _podPositionX + 0.17,
-            yPosition: spawnY,
-            type: 'orange',
-            damage: bulletDmg,
-            isCrit: isCrit,
-          ),
-        );
-      }
-    });
-    for (int i = firstNew; i < _bullets.length; i++) {
-      final b = _bullets[i];
-      _vfx.muzzle(
-        Offset(
-          _screenSize.width * b.xPosition,
-          _screenSize.height * b.yPosition,
-        ),
-        _bulletColor(b.type),
-      );
     }
   }
 }

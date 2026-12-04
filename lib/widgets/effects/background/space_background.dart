@@ -12,11 +12,12 @@ import '../vfx/vfx_textures.dart';
 /// Rich, scrolling deep-space backdrop for the game screen.
 ///
 /// Layers (back to front):
-///  1. Procedural nebula texture (assets/images/level-bg/nebula-bg.jpg),
-///     scrolling slowly and tiling vertically.
-///  2. A mirrored copy of the nebula, added on top at low strength and a
-///     different speed, for parallax depth and colour richness.
-///  3. Three parallax star layers with soft glow and twinkle.
+///  1. Clean dark-blue space gradient.
+///  2. The nebula texture (assets/images/level-bg/nebula-bg.jpg) as a faint
+///     hint only, scrolling slowly and tiling vertically — kept dim so the
+///     scene reads sharp and uncluttered.
+///  3. Crisp pinpoint dust stars plus three parallax star layers with a
+///     small glow and twinkle.
 ///
 /// [cameraX] (0..1) gives a subtle horizontal parallax; [speed] scales the
 /// scroll speed (0 = frozen); [active] pauses scrolling while false.
@@ -81,6 +82,10 @@ class _SpaceBackgroundState extends State<SpaceBackground>
     });
     _layers = [make(70, 0.7, 1.3), make(36, 1.1, 2.0), make(14, 1.8, 3.0)];
     _state.layers = _layers;
+    _state.dust = List.generate(
+      160,
+      (_) => Offset(rnd.nextDouble(), rnd.nextDouble()),
+    );
 
     VfxTextures.ensureLoaded().then((_) {
       if (mounted) _state.notify();
@@ -138,6 +143,7 @@ class _SpaceBackgroundState extends State<SpaceBackground>
 class _BgState extends ChangeNotifier {
   ui.Image? nebula;
   List<List<_Star>> layers = const [];
+  List<Offset> dust = const [];
   double time = 0;
   double scroll = 0; // seconds of scrolling at speed 1
   double cameraX = 0.5;
@@ -149,9 +155,9 @@ class _SpaceBackgroundPainter extends CustomPainter {
   _SpaceBackgroundPainter(this.s) : super(repaint: s);
 
   static final Paint _imgPaint = Paint()..filterQuality = FilterQuality.medium;
-  static final Paint _addPaint = Paint()
-    ..filterQuality = FilterQuality.medium
-    ..blendMode = BlendMode.plus;
+  static final Paint _dustPaint = Paint()
+    ..strokeCap = StrokeCap.round
+    ..strokeWidth = 1.1;
   static final Paint _starPaint = Paint()
     ..filterQuality = FilterQuality.low
     ..blendMode = BlendMode.plus;
@@ -165,7 +171,7 @@ class _SpaceBackgroundPainter extends CustomPainter {
         ..shader = ui.Gradient.linear(
           rect.topCenter,
           rect.bottomCenter,
-          const [Color(0xFF040818), Color(0xFF070B24), Color(0xFF03050F)],
+          const [Color(0xFF02040E), Color(0xFF050A1E), Color(0xFF02030A)],
           const [0.0, 0.55, 1.0],
         ),
     );
@@ -175,7 +181,8 @@ class _SpaceBackgroundPainter extends CustomPainter {
     // Grafik Kalitesi: 0 low, 1 medium, 2 high.
     final q = GameSettings.instance.graphicsQuality;
     if (img != null) {
-      // Far nebula: covers width (plus a margin for parallax), tiles in Y.
+      // Faint nebula hint: one dim layer only (no blurry overlays).
+      _imgPaint.color = const Color(0x52FFFFFF);
       _drawTiled(
         canvas,
         size,
@@ -185,20 +192,23 @@ class _SpaceBackgroundPainter extends CustomPainter {
         paint: _imgPaint,
         mirror: false,
       );
-      // Near nebula: mirrored, additive, faster — adds depth and glow.
-      if (q >= 1) {
-        _addPaint.color = const Color(0x52FFFFFF);
-        _drawTiled(
-          canvas,
-          size,
-          img,
-          speedPx: 32,
-          parallax: cx * size.width * -0.11,
-          paint: _addPaint,
-          mirror: true,
-          yOffsetFrac: 0.37,
+    }
+
+    // Crisp pinpoint dust stars (no glow).
+    if (s.dust.isNotEmpty) {
+      final dy = s.scroll * 18;
+      final px = cx * size.width * -0.03;
+      final pts = <Offset>[];
+      for (final d in s.dust) {
+        pts.add(
+          Offset(
+            (d.dx * size.width + px) % size.width,
+            (d.dy * size.height + dy) % size.height,
+          ),
         );
       }
+      _dustPaint.color = const Color(0x99D6E6FF);
+      canvas.drawPoints(ui.PointMode.points, pts, _dustPaint);
     }
 
     // Stars
@@ -223,7 +233,7 @@ class _SpaceBackgroundPainter extends CustomPainter {
         final a = (tw * (0.55 + 0.15 * li)).clamp(0.0, 1.0);
         // Halo
         if (q > 0) {
-          final haloR = st.size * 4.2;
+          final haloR = st.size * 2.6;
           _add(
             xf,
             rects,
@@ -231,7 +241,7 @@ class _SpaceBackgroundPainter extends CustomPainter {
             x,
             y,
             haloR / 32,
-            st.color.withValues(alpha: a * 0.45),
+            st.color.withValues(alpha: a * 0.3),
           );
         }
         // Core
@@ -241,7 +251,7 @@ class _SpaceBackgroundPainter extends CustomPainter {
           cols,
           x,
           y,
-          st.size / 32 * 1.6,
+          st.size / 32 * 1.25,
           st.color.withValues(alpha: a),
         );
         // Cross flare on the brightest stars
