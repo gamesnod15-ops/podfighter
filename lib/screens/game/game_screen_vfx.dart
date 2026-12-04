@@ -274,11 +274,11 @@ extension _GameScreenVfxExt on _GameScreenState {
 
     // Rocket engines.
     for (final r in _rockets) {
-      final x = size.width * r.xPosition;
-      final y = size.height * r.yPosition + 22;
+      final tail = _rocketTail(r);
       final flick = 0.85 + 0.15 * sin(t * 40);
-      b.glow(x, y, 16 * flick, const Color(0xFFFFA040));
-      b.flame(x, y, 26 * flick, const Color(0xFFFFC070));
+      b.glow(tail.dx, tail.dy, 16 * flick, const Color(0xFFFFA040));
+      b.flame(tail.dx, tail.dy, 26 * flick, const Color(0xFFFFC070),
+          angle: r.angle);
     }
   }
 }

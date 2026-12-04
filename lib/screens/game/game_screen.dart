@@ -538,10 +538,13 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                 return Positioned(
                   top: screenH * rocket.yPosition - 25,
                   left: screenW * rocket.xPosition - 15,
-                  child: Image.asset(
-                    'assets/images/level-assets/missile.png',
-                    width: 30,
-                    height: 50,
+                  child: Transform.rotate(
+                    angle: rocket.angle,
+                    child: Image.asset(
+                      'assets/images/level-assets/missile.png',
+                      width: 30,
+                      height: 50,
+                    ),
                   ),
                 );
               }),

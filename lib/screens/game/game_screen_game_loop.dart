@@ -552,11 +552,15 @@ extension _GameScreenGameLoopExt on _GameScreenState {
         final screenH = MediaQuery.of(context).size.height;
         final spawnY = (screenH - 130) / screenH;
         _setState_(() {
+          // Kavisli fırlatma: roket yana doğru çıkıp hedefe kıvrılır.
+          final side = random.nextBool() ? 1.0 : -1.0;
           _rockets.add(
             Rocket(
-              xPosition: _podPositionX,
+              xPosition: _podPositionX + 12 / _screenSize.width,
               yPosition: spawnY,
-              targetY: 0.35, // ekranın ortasına doğru
+              targetY: 0.35, // hedef yoksa ekranın ortasında patlar
+              angle: side * (0.7 + random.nextDouble() * 0.4),
+              wobblePhase: random.nextDouble() * pi * 2,
             ),
           );
         });
@@ -566,15 +570,10 @@ extension _GameScreenGameLoopExt on _GameScreenState {
       if (_rockets.isNotEmpty) {
         final rocketsToRemove = <Rocket>[];
         for (final rocket in _rockets) {
-          rocket.yPosition -= rocket.speed;
-          _vfx.rocketTrail(
-            Offset(
-              _screenSize.width * rocket.xPosition,
-              _screenSize.height * rocket.yPosition + 26,
-            ),
-          );
+          final bool boom = _steerRocket(rocket);
+          _vfx.rocketTrail(_rocketTail(rocket));
           // Hedefe ulaştıysa patlat
-          if (rocket.yPosition <= rocket.targetY) {
+          if (boom) {
             rocketsToRemove.add(rocket);
             // Patlama GIF efekti
             final explosionId = _nextUniqueId++;
@@ -583,7 +582,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
                 RocketExplosion(
                   id: explosionId,
                   xPosition: rocket.xPosition,
-                  yPosition: rocket.targetY,
+                  yPosition: rocket.yPosition,
                 ),
               );
             });
@@ -596,7 +595,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
               }
             });
             AudioService().playSound('achievement');
-            _spawnRockExplosion(rocket.xPosition, rocket.targetY, scale: 2.2);
+            _spawnRockExplosion(rocket.xPosition, rocket.yPosition, scale: 2.2);
             _shakeScreen(9.0);
             // Patlama yarıçapındaki kayaları yok et
             final double blastRadius =
@@ -610,7 +609,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
                   p.contains('stationdamaged');
               if (!isDangerRock) continue;
               final dx = obj.xPosition - rocket.xPosition;
-              final dy = obj.yPosition - rocket.targetY;
+              final dy = obj.yPosition - rocket.yPosition;
               if (dx * dx + dy * dy <= blastRadius * blastRadius) {
                 // Kaya yok edildi
                 _explodeObject(obj, scale: 0.8);
@@ -649,6 +648,21 @@ extension _GameScreenGameLoopExt on _GameScreenState {
                 final newHp = _getMaxHitPoints(random);
                 obj.hitPoints = newHp;
                 obj.maxHitPoints = newHp;
+              }
+            }
+            // Patlama alanındaki düşman gemileri de yok olur.
+            final form = _enemyFormation;
+            if (form != null && form.isActive) {
+              final double br = 0.12 + _rocketLevel * 0.04;
+              for (final e in form.enemies) {
+                if (!e.isAlive) continue;
+                final dx = e.x - rocket.xPosition;
+                final dy = e.y - rocket.yPosition;
+                if (dx * dx + dy * dy <= br * br) {
+                  e.takeDamage(e.hp);
+                  _spawnRockExplosion(e.x, e.y, scale: 1.0);
+                  _setState_(() => _coins += 5);
+                }
               }
             }
           }

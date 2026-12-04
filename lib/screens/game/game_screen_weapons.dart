@@ -539,4 +539,88 @@ extension _GameScreenWeaponsExt on _GameScreenState {
       ),
     );
   }
+
+  // ── Homing rockets ─────────────────────────────────────────────────────
+
+  /// Picks what the rocket chases: the nearest dangerous rock or enemy ship
+  /// above it. Returns its position in screen pixels, or null.
+  Offset? _rocketTarget(Offset from) {
+    final W = _screenSize.width;
+    final H = _screenSize.height;
+    Offset? best;
+    double bestD = double.infinity;
+    void consider(Offset p) {
+      if (p.dy < H * 0.05 || p.dy > from.dy - 20) return;
+      final d = (p - from).distanceSquared;
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+
+    for (final o in _fallingObjects) {
+      final path = o.assetPath;
+      final danger =
+          path.endsWith('rock.png') || path.contains('stationdamaged');
+      if (!danger) continue;
+      consider(_objCenterPx(o));
+    }
+    final f = _enemyFormation;
+    if (f != null && f.isActive) {
+      for (final e in f.enemies) {
+        if (e.isAlive) consider(Offset(W * e.x, H * e.y));
+      }
+    }
+    return best;
+  }
+
+  /// Moves a rocket one frame along a curving, homing path. Returns true
+  /// when it should explode.
+  bool _steerRocket(Rocket r) {
+    final W = _screenSize.width;
+    final H = _screenSize.height;
+    if (W <= 0) return true;
+    r.age++;
+    final pos = Offset(W * r.xPosition, H * r.yPosition);
+    final target = _rocketTarget(pos);
+    final goal = target ?? Offset(pos.dx, H * r.targetY - 40);
+
+    // Turn toward the goal with a limited turn rate, so the path curves.
+    final desired = atan2(goal.dx - pos.dx, -(goal.dy - pos.dy));
+    var diff = desired - r.angle;
+    while (diff > pi) {
+      diff -= 2 * pi;
+    }
+    while (diff < -pi) {
+      diff += 2 * pi;
+    }
+    final turn = r.age < 10 ? 0.025 : 0.075;
+    r.angle += diff.clamp(-turn, turn);
+    // A little weave while flying.
+    final wobble = 0.05 * sin(r.age * 0.25 + r.wobblePhase);
+    r.speed = min(9.0, r.speed + 0.18);
+    final a = r.angle + wobble;
+    r.xPosition += sin(a) * r.speed / W;
+    r.yPosition -= cos(a) * r.speed / H;
+
+    final now = Offset(W * r.xPosition, H * r.yPosition);
+    if (target != null && (target - now).distance < 22) return true;
+    if (target == null && r.yPosition <= r.targetY) return true;
+    if (r.age > 240) return true; // ~4 s safety fuse
+    if (r.xPosition < -0.05 ||
+        r.xPosition > 1.05 ||
+        r.yPosition < -0.05) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Exhaust point behind a rocket, in screen pixels.
+  Offset _rocketTail(Rocket r) {
+    final c = Offset(
+      _screenSize.width * r.xPosition,
+      _screenSize.height * r.yPosition,
+    );
+    return c + Offset(-sin(r.angle), cos(r.angle)) * 24;
+  }
 }
