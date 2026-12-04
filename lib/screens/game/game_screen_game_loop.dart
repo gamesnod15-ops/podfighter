@@ -499,6 +499,20 @@ extension _GameScreenGameLoopExt on _GameScreenState {
                 obj.maxHitPoints = newHp;
               }
             }
+            // Kaçan as gemisi de patlamadan hasar alır.
+            final ace = _ace;
+            if (ace != null) {
+              final rp = Offset(
+                _screenSize.width * rocket.xPosition,
+                _screenSize.height * rocket.yPosition,
+              );
+              if ((ace.pos - rp).distance < 90 + _rocketLevel * 15) {
+                _damageAce(
+                  (_calcBulletDamage().damage * 6 + 300).toDouble(),
+                  ace.pos,
+                );
+              }
+            }
             // Patlama alanındaki düşman gemileri de yok olur.
             final form = _enemyFormation;
             if (form != null && form.isActive) {
@@ -721,6 +735,8 @@ extension _GameScreenGameLoopExt on _GameScreenState {
     // Guard drones and ring bombs (also during the boss fight).
     _updateDrones(random);
     _updateRingBombs(random);
+    _updateAce(random);
+    _updateFlameBeam(random);
 
     if (endNow) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

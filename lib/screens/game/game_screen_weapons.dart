@@ -268,6 +268,7 @@ extension _GameScreenWeaponsExt on _GameScreenState {
       }
     }
 
+    _drawFlameBeam(canvas);
     _drawRingBombs(canvas);
     _drawLightning(canvas);
     _paintShield(canvas);
@@ -552,6 +553,8 @@ extension _GameScreenWeaponsExt on _GameScreenState {
         if (e.isAlive) consider(Offset(W * e.x, H * e.y));
       }
     }
+    final ace = _ace;
+    if (ace != null) consider(ace.pos);
     return best;
   }
 

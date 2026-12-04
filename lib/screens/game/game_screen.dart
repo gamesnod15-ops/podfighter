@@ -54,6 +54,7 @@ part 'game_screen_extensions.dart';
 part 'game_screen_vfx.dart';
 part 'game_screen_weapons.dart';
 part 'game_screen_specials.dart';
+part 'game_screen_ace.dart';
 
 class GameScreen extends StatefulWidget {
   final DistanceGoalSystem? goalSystem;
@@ -118,6 +119,13 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   int _lastChainMs = -100000;
   final List<_GuardDrone> _drones = [];
   double _droneRespawn = 0;
+
+  // Fleeing ace ship and the flame laser
+  _AceShip? _ace;
+  double _aceTimer = 15; // seconds until the next ace ship
+  double _beamT = -1; // flame laser sweep time (-1 = off)
+  double _beamCooldown = 2;
+  final Map<Object, double> _beamBurn = {}; // next burn tick per target
   bool _lastFiredLeft = false; // hangi namlu son ates etti
 
   // === ROCKET LAUNCHER ===
@@ -834,6 +842,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   screenHeight: screenH,
                   drawEnemyBullets: false,
                 ),
+              // === FLEEING ACE SHIP ===
+              if (_ace != null) _buildAce(),
               // Glow + particles above sprites: plasma bolts, explosions,
               // sparks, smoke trails, enemy bullets
               Positioned.fill(

@@ -178,9 +178,9 @@ const List<PowerCardDef> allPowerCards = [
     levelDescriptions: [
       'Zincir Lazer — vurduğunu yok eder, yakındaki 2 hedefe sıçrar',
       '+Halka Bombalar — gemiden dışa fırlar',
-      'Zincir 3 hedefe, daha sık atış ve bomba',
-      'Daha güçlü ve daha çok bomba',
-      'ULTRA: Zincir 4 hedefe, 6 bomba',
+      '+Alev Lazeri — sağdan sola dönerek yakar',
+      'Daha güçlü bombalar, daha sık alev lazeri',
+      'ULTRA: Zincir 4 hedefe, 6 bomba, sık alev lazeri',
     ],
     levelValues: [3, 4, 5, 6, 8],
     cooldowns: [55, 50, 45, 38, 35],

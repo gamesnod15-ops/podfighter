@@ -285,6 +285,10 @@ extension _GameScreenLifecycleExt on _GameScreenState {
       _arcs.clear();
       _bombTimer = 0;
       _droneRespawn = 0;
+      _ace = null;
+      _aceTimer = 15;
+      _beamT = -1;
+      _beamCooldown = 2;
       _lastFiredLeft = false;
       _rockets.clear();
       _rocketFrameCount = 0;
@@ -393,6 +397,10 @@ extension _GameScreenLifecycleExt on _GameScreenState {
       _arcs.clear();
       _bombTimer = 0;
       _droneRespawn = 0;
+      _ace = null;
+      _aceTimer = 15;
+      _beamT = -1;
+      _beamCooldown = 2;
       _lastFiredLeft = false;
       _rockets.clear();
       _rocketFrameCount = 0;

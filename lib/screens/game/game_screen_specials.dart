@@ -138,6 +138,8 @@ extension _GameScreenSpecialsExt on _GameScreenState {
       final c = Offset(W * p.x, H * p.y);
       if (_onScreen(c)) out.add((p, c));
     }
+    final ace = _ace;
+    if (ace != null && _onScreen(ace.pos)) out.add((ace, ace.pos));
     return out;
   }
 
@@ -156,6 +158,7 @@ extension _GameScreenSpecialsExt on _GameScreenState {
     if (t is BossProjectile) {
       return _bossProjectiles.contains(t) ? Offset(W * t.x, H * t.y) : null;
     }
+    if (t is _AceShip) return identical(t, _ace) ? t.pos : null;
     return null;
   }
 
@@ -166,6 +169,8 @@ extension _GameScreenSpecialsExt on _GameScreenState {
       _destroyRock(t, random);
     } else if (t is FormationEnemy) {
       _damageEnemy(t, dmg);
+    } else if (t is _AceShip) {
+      _damageAce(dmg.toDouble(), t.pos);
     } else if (t is BossProjectile) {
       final c = _threatPos(t);
       if (c != null) _vfx.explosion(c, scale: 0.6);
