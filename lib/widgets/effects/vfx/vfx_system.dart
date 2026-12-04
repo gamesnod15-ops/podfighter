@@ -408,33 +408,45 @@ class VfxSystem extends ChangeNotifier {
   /// forward and a small puff of smoke that drifts back.
   void muzzleBlast(Offset at, Color color) {
     final x = at.dx, y = at.dy;
+    // Hot white core + coloured flash.
     _add(_Particle(
-      kind: _Kind.glow, x: x, y: y, life: 0.08,
-      size0: 14, size1: 6,
-      c0: Color.lerp(color, Colors.white, 0.7)!, c1: color.withValues(alpha: 0),
+      kind: _Kind.glow, x: x, y: y, life: 0.1,
+      size0: 26, size1: 10,
+      c0: const Color(0xFFFFFFFF), c1: color.withValues(alpha: 0),
     ));
-    if (!GameSettings.instance.battleEffects) return;
-    for (int i = 0; i < 5; i++) {
-      final a = -pi / 2 + _rand(-0.7, 0.7);
-      final sp = _rand(120, 260);
-      _add(_Particle(
+    _add(_Particle(
+      kind: _Kind.glow, x: x, y: y - 4, life: 0.16,
+      size0: 34, size1: 18,
+      c0: color.withValues(alpha: 0.9), c1: color.withValues(alpha: 0),
+    ));
+    // Short flash ring around the barrel.
+    _rings.add(_Ring(x, y, 4, 22, 0.16, 2.0,
+        Color.lerp(color, Colors.white, 0.5)!.withValues(alpha: 0.85)));
+    // Sparks spraying forward and to the sides (always shown).
+    for (int i = 0; i < 10; i++) {
+      final a = -pi / 2 + _rand(-1.0, 1.0);
+      final sp = _rand(180, 420);
+      _parts.add(_Particle(
         kind: _Kind.spark, x: x, y: y,
         vx: cos(a) * sp, vy: sin(a) * sp,
-        life: _rand(0.08, 0.18), drag: 0.88,
-        size0: 1.3, size1: 0.4,
-        c0: Color.lerp(color, const Color(0xFFFFE8A0), 0.6)!,
+        life: _rand(0.12, 0.28), drag: 0.86,
+        size0: 2.2, size1: 0.6,
+        c0: Color.lerp(color, const Color(0xFFFFE8A0), 0.65)!,
         c1: color.withValues(alpha: 0),
-        stretch: 0.03,
+        stretch: 0.04,
       ));
     }
-    _add(_Particle(
-      kind: _Kind.smoke, x: x + _rand(-2, 2), y: y + 2,
-      vx: _rand(-8, 8), vy: _rand(25, 50),
-      life: _rand(0.35, 0.55), drag: 0.93,
-      size0: _rand(2.5, 4), size1: _rand(9, 13),
-      rot: _rnd.nextDouble() * pi * 2, vrot: _rand(-1.5, 1.5),
-      c0: const Color(0x66B8BEC8), c1: const Color(0x00707080),
-    ));
+    // Smoke puffs drifting back from the barrel.
+    for (int i = 0; i < 2; i++) {
+      _parts.add(_Particle(
+        kind: _Kind.smoke, x: x + _rand(-3, 3), y: y + 3,
+        vx: _rand(-14, 14), vy: _rand(35, 70),
+        life: _rand(0.55, 0.85), drag: 0.93,
+        size0: _rand(5, 7), size1: _rand(18, 26),
+        rot: _rnd.nextDouble() * pi * 2, vrot: _rand(-1.5, 1.5),
+        c0: const Color(0xA0C8CED8), c1: const Color(0x00707080),
+      ));
+    }
   }
 
   /// Muzzle flash at a gun barrel.
