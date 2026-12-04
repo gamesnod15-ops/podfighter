@@ -521,6 +521,37 @@ class VfxSystem extends ChangeNotifier {
     ));
   }
 
+  /// Item picked up: a bright flash, a ring and glittering sparks.
+  void pickupBurst(Offset at, Color color, {bool big = false}) {
+    final x = at.dx, y = at.dy;
+    final k = big ? 1.5 : 1.0;
+    _parts.add(_Particle(
+      kind: _Kind.glow, x: x, y: y, life: 0.16,
+      size0: 30 * k, size1: 54 * k,
+      c0: const Color(0xFFFFFFFF), c1: color.withValues(alpha: 0),
+    ));
+    _parts.add(_Particle(
+      kind: _Kind.glow, x: x, y: y, life: 0.35,
+      size0: 40 * k, size1: 70 * k,
+      c0: color.withValues(alpha: 0.75), c1: color.withValues(alpha: 0),
+    ));
+    _rings.add(_Ring(x, y, 6, 52 * k, 0.32, 3.0,
+        Color.lerp(color, Colors.white, 0.4)!.withValues(alpha: 0.95)));
+    final n = big ? 26 : 16;
+    for (int i = 0; i < n; i++) {
+      final a = i / n * pi * 2 + _rand(-0.2, 0.2);
+      final sp = _rand(120, 320) * k;
+      _parts.add(_Particle(
+        kind: _Kind.spark, x: x, y: y,
+        vx: cos(a) * sp, vy: sin(a) * sp,
+        life: _rand(0.25, 0.5), drag: 0.88,
+        size0: 3.0, size1: 0.8,
+        c0: const Color(0xFFFFFFFF), c1: color.withValues(alpha: 0),
+        stretch: 0.04,
+      ));
+    }
+  }
+
   /// A burning engine: big flickering tongues of fire streaming back from
   /// [at], with a hot core and thick dark smoke. Call every frame.
   /// [power] 0..1 grows the fire as the ship gets more damaged.

@@ -98,6 +98,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
           // Nesneyi HEMEN sıfırla — await'ten önce yapılmalı.
           // Böylece async beklerken aynı nesne birden fazla frame'de
           // yeniden işlenip (reentrancy) fazladan coin vermez.
+          final pickAt = _objCenterPx(object);
           object.yPosition = -0.2;
           object.xPosition = _safeRandomX(random);
           object.rotationSpeed =
@@ -127,14 +128,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             _setState_(() {
               _fuelPercent = (_fuelPercent + 0.30).clamp(0.0, 1.0);
             });
-            if (mounted) {
-              final media = MediaQuery.of(context).size;
-              _showFloatingText(
-                media.width * object.xPosition,
-                media.height * (object.yPosition + 0.05),
-                '+Fuel',
-              );
-            }
+            if (mounted) _pickupFx(pickAt, path, '+Yakıt');
             AudioService().playSound('collect');
             _taskRefresh++;
             continue;
@@ -174,6 +168,8 @@ extension _GameScreenGameLoopExt on _GameScreenState {
               spawnShatterOverlay(context, position: src, count: 18);
             } catch (_) {}
           }
+
+          if (finalReward > 0) _pickupFx(pickAt, path, '+$finalReward');
 
           // Ses hemen çal — herhangi bir await'ten önce
           AudioService().playSound('collect');
@@ -736,6 +732,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
     _updateDrones(random);
     _updateRingBombs(random);
     _updateAce(random);
+    _updatePickupMotes();
     _updateFlameBeam(random);
 
     if (endNow) {

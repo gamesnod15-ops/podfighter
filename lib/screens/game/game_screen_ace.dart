@@ -80,7 +80,7 @@ extension _GameScreenAceExt on _GameScreenState {
     if (a.entering) {
       // Races up past the player.
       a.vel = Offset(a.vel.dx * 0.95, -12);
-      if (a.pos.dy < H * 0.38) a.entering = false;
+      if (a.pos.dy < H * 0.5) a.entering = false;
     } else if (a.escaping || a.age > 17) {
       a.escaping = true;
       a.vel = Offset(a.vel.dx * 0.95, max(-14.0, a.vel.dy - 0.5));
@@ -92,11 +92,17 @@ extension _GameScreenAceExt on _GameScreenState {
       if (a.retargetIn <= 0) {
         final awaySide = playerX < W / 2 ? 1.0 : -1.0;
         final gx =
-            W / 2 + awaySide * W * (0.05 + random.nextDouble() * 0.3) +
-            (random.nextDouble() - 0.5) * W * 0.25;
+            W / 2 + awaySide * W * (0.05 + random.nextDouble() * 0.22) +
+            (random.nextDouble() - 0.5) * W * 0.2;
+        // Mostly hangs around the middle of the screen; now and then it
+        // dashes a bit further ahead, but never out of sight.
+        final ahead = random.nextDouble() < 0.25;
         a.goal = Offset(
           gx.clamp(a.width * 0.6, W - a.width * 0.6),
-          H * (0.14 + random.nextDouble() * 0.26),
+          H *
+              (ahead
+                  ? 0.2 + random.nextDouble() * 0.08
+                  : 0.3 + random.nextDouble() * 0.2),
         );
         a.retargetIn = 0.7 + random.nextDouble() * 0.9;
       }

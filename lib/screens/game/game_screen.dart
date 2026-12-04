@@ -55,6 +55,7 @@ part 'game_screen_vfx.dart';
 part 'game_screen_weapons.dart';
 part 'game_screen_specials.dart';
 part 'game_screen_ace.dart';
+part 'game_screen_pickup.dart';
 
 class GameScreen extends StatefulWidget {
   final DistanceGoalSystem? goalSystem;
@@ -107,6 +108,12 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   Offset _shieldHitAt = Offset.zero; // hit direction relative to the ship
   double _shieldUpTime = -10; // vfx time the shield was last raised
   bool _shieldWasUp = false;
+
+  // Pickup effect (diamonds, crates, fuel)
+  double _pickupTime = -10;
+  Color _pickupColor = const Color(0xFFFFE27A);
+  bool _pickupBig = false;
+  final List<_PickupMote> _pickupMotes = [];
 
   // Run start: the ship flies in from below the screen
   double _introStart = -100; // vfx time the fly-in started
@@ -871,8 +878,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   !_showLevelOver &&
                   !_showCardSelection &&
                   !_podDead) ...[
-                Positioned(left: 14, bottom: 14, child: _buildMoveArrow(-1)),
-                Positioned(right: 14, bottom: 14, child: _buildMoveArrow(1)),
+                Positioned(left: screenW * 0.1, bottom: 48, child: _buildMoveArrow(-1)),
+                Positioned(right: screenW * 0.1, bottom: 48, child: _buildMoveArrow(1)),
               ],
               if (_rocketLevel >= 1 && !_showLevelOver && !_preRun)
                 Positioned(

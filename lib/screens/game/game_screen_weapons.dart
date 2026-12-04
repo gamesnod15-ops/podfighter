@@ -271,6 +271,7 @@ extension _GameScreenWeaponsExt on _GameScreenState {
     _drawFlameBeam(canvas);
     _drawRingBombs(canvas);
     _drawLightning(canvas);
+    _drawPickup(canvas);
     _paintShield(canvas);
   }
 
@@ -488,34 +489,22 @@ extension _GameScreenWeaponsExt on _GameScreenState {
       },
       child: AnimatedScale(
         duration: const Duration(milliseconds: 90),
-        scale: pressed ? 0.9 : 1.0,
-        child: Container(
-          width: 62,
-          height: 62,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(
-              colors: [
-                accent.withValues(alpha: pressed ? 0.45 : 0.16),
-                const Color(0xFF05122A).withValues(alpha: 0.7),
+        scale: pressed ? 0.88 : 1.0,
+        // No backdrop: just a bright, glowing light-blue chevron.
+        child: SizedBox(
+          width: 70,
+          height: 70,
+          child: Center(
+            child: Icon(
+              dir < 0 ? Icons.arrow_back_ios_new_rounded : Icons.arrow_forward_ios_rounded,
+              size: 50,
+              color: Color.lerp(accent, Colors.white, pressed ? 0.55 : 0.25)!
+                  .withValues(alpha: pressed ? 1.0 : 0.9),
+              shadows: [
+                Shadow(color: accent, blurRadius: pressed ? 22 : 14),
+                Shadow(color: accent.withValues(alpha: 0.8), blurRadius: 6),
               ],
             ),
-            border: Border.all(
-              color: accent.withValues(alpha: pressed ? 1.0 : 0.6),
-              width: 2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: pressed ? 0.7 : 0.3),
-                blurRadius: pressed ? 18 : 10,
-              ),
-            ],
-          ),
-          child: Icon(
-            dir < 0 ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
-            size: 46,
-            color: Colors.white.withValues(alpha: pressed ? 1.0 : 0.85),
-            shadows: const [Shadow(color: accent, blurRadius: 10)],
           ),
         ),
       ),

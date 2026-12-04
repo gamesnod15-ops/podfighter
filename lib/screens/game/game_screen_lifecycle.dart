@@ -286,6 +286,7 @@ extension _GameScreenLifecycleExt on _GameScreenState {
       _bombTimer = 0;
       _droneRespawn = 0;
       _ace = null;
+      _pickupMotes.clear();
       _aceTimer = 15;
       _beamT = -1;
       _beamCooldown = 2;
@@ -398,6 +399,7 @@ extension _GameScreenLifecycleExt on _GameScreenState {
       _bombTimer = 0;
       _droneRespawn = 0;
       _ace = null;
+      _pickupMotes.clear();
       _aceTimer = 15;
       _beamT = -1;
       _beamCooldown = 2;
