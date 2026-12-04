@@ -351,29 +351,51 @@ class VfxSystem extends ChangeNotifier {
   void hit(Offset at, Color color) {
     final x = at.dx, y = at.dy;
     _add(_Particle(
-      kind: _Kind.glow, x: x, y: y, life: 0.1,
-      size0: 14, size1: 26,
+      kind: _Kind.glow, x: x, y: y, life: 0.12,
+      size0: 22, size1: 38,
       c0: const Color(0xFFFFFFFF), c1: color.withValues(alpha: 0),
     ));
     _add(_Particle(
-      kind: _Kind.glow, x: x, y: y, life: 0.22,
-      size0: 18, size1: 30,
-      c0: color.withValues(alpha: 0.7), c1: color.withValues(alpha: 0),
+      kind: _Kind.glow, x: x, y: y, life: 0.26,
+      size0: 26, size1: 44,
+      c0: color.withValues(alpha: 0.85), c1: color.withValues(alpha: 0),
     ));
-    if (!GameSettings.instance.battleEffects) return;
-    for (int i = 0; i < 7; i++) {
+    _rings.add(_Ring(x, y, 4, 26, 0.2, 2.2,
+        Color.lerp(color, Colors.white, 0.5)!.withValues(alpha: 0.8)));
+    for (int i = 0; i < 14; i++) {
       // Fan out around "up" (the bullet's travel direction).
-      final a = -pi / 2 + _rand(-1.5, 1.5);
-      final sp = _rand(90, 260);
-      _add(_Particle(
+      final a = -pi / 2 + _rand(-1.7, 1.7);
+      final sp = _rand(140, 380);
+      _parts.add(_Particle(
         kind: _Kind.spark, x: x, y: y,
         vx: cos(a) * sp, vy: sin(a) * sp,
-        life: _rand(0.12, 0.3), drag: 0.9,
-        size0: 1.6, size1: 0.5,
-        c0: Color.lerp(color, Colors.white, 0.6)!, c1: color.withValues(alpha: 0),
-        stretch: 0.035,
+        life: _rand(0.2, 0.45), drag: 0.9, gravity: 120,
+        size0: 3.4, size1: 1.0,
+        c0: const Color(0xFFFFF8E0),
+        c1: Color.lerp(color, const Color(0xFFFFB040), 0.5)!.withValues(alpha: 0),
+        stretch: 0.055,
       ));
     }
+    // Hot glowing embers that linger after the sparks.
+    for (int i = 0; i < 6; i++) {
+      final a = -pi / 2 + _rand(-1.8, 1.8);
+      final sp = _rand(60, 200);
+      _parts.add(_Particle(
+        kind: _Kind.glow, x: x, y: y,
+        vx: cos(a) * sp, vy: sin(a) * sp,
+        life: _rand(0.3, 0.55), drag: 0.9, gravity: 80,
+        size0: _rand(6, 9), size1: 1.5,
+        c0: const Color(0xFFFFE08A), c1: const Color(0x00FF5A10),
+      ));
+    }
+    _parts.add(_Particle(
+      kind: _Kind.smoke, x: x + _rand(-4, 4), y: y,
+      vx: _rand(-16, 16), vy: _rand(10, 35),
+      life: _rand(0.6, 0.9), drag: 0.93,
+      size0: _rand(7, 10), size1: _rand(26, 36),
+      rot: _rnd.nextDouble() * pi * 2, vrot: _rand(-1.5, 1.5),
+      c0: const Color(0xB0C2C6D0), c1: const Color(0x00707080),
+    ));
   }
 
   /// Energy shield collapsing: a bright flash, an expanding ring and
@@ -411,40 +433,51 @@ class VfxSystem extends ChangeNotifier {
     // Hot white core + coloured flash.
     _add(_Particle(
       kind: _Kind.glow, x: x, y: y, life: 0.1,
-      size0: 26, size1: 10,
+      size0: 34, size1: 12,
       c0: const Color(0xFFFFFFFF), c1: color.withValues(alpha: 0),
     ));
     _add(_Particle(
       kind: _Kind.glow, x: x, y: y - 4, life: 0.16,
-      size0: 34, size1: 18,
+      size0: 46, size1: 22,
       c0: color.withValues(alpha: 0.9), c1: color.withValues(alpha: 0),
     ));
     // Short flash ring around the barrel.
-    _rings.add(_Ring(x, y, 4, 22, 0.16, 2.0,
+    _rings.add(_Ring(x, y, 4, 30, 0.2, 2.6,
         Color.lerp(color, Colors.white, 0.5)!.withValues(alpha: 0.85)));
     // Sparks spraying forward and to the sides (always shown).
-    for (int i = 0; i < 10; i++) {
-      final a = -pi / 2 + _rand(-1.0, 1.0);
-      final sp = _rand(180, 420);
+    for (int i = 0; i < 16; i++) {
+      final a = -pi / 2 + _rand(-1.2, 1.2);
+      final sp = _rand(200, 480);
       _parts.add(_Particle(
         kind: _Kind.spark, x: x, y: y,
         vx: cos(a) * sp, vy: sin(a) * sp,
-        life: _rand(0.12, 0.28), drag: 0.86,
-        size0: 2.2, size1: 0.6,
-        c0: Color.lerp(color, const Color(0xFFFFE8A0), 0.65)!,
-        c1: color.withValues(alpha: 0),
-        stretch: 0.04,
+        life: _rand(0.18, 0.36), drag: 0.87, gravity: 90,
+        size0: 3.4, size1: 1.0,
+        c0: const Color(0xFFFFF8E0),
+        c1: Color.lerp(color, const Color(0xFFFFB040), 0.5)!.withValues(alpha: 0),
+        stretch: 0.05,
+      ));
+    }
+    for (int i = 0; i < 5; i++) {
+      final a = -pi / 2 + _rand(-1.4, 1.4);
+      final sp = _rand(70, 220);
+      _parts.add(_Particle(
+        kind: _Kind.glow, x: x, y: y,
+        vx: cos(a) * sp, vy: sin(a) * sp,
+        life: _rand(0.25, 0.45), drag: 0.9, gravity: 60,
+        size0: _rand(6, 9), size1: 1.5,
+        c0: const Color(0xFFFFE08A), c1: const Color(0x00FF5A10),
       ));
     }
     // Smoke puffs drifting back from the barrel.
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
       _parts.add(_Particle(
-        kind: _Kind.smoke, x: x + _rand(-3, 3), y: y + 3,
-        vx: _rand(-14, 14), vy: _rand(35, 70),
-        life: _rand(0.55, 0.85), drag: 0.93,
-        size0: _rand(5, 7), size1: _rand(18, 26),
+        kind: _Kind.smoke, x: x + _rand(-4, 4), y: y + 3,
+        vx: _rand(-18, 18), vy: _rand(35, 75),
+        life: _rand(0.7, 1.05), drag: 0.93,
+        size0: _rand(7, 10), size1: _rand(26, 36),
         rot: _rnd.nextDouble() * pi * 2, vrot: _rand(-1.5, 1.5),
-        c0: const Color(0xA0C8CED8), c1: const Color(0x00707080),
+        c0: const Color(0xC8D0D5DE), c1: const Color(0x00707080),
       ));
     }
   }
@@ -494,9 +527,9 @@ class VfxSystem extends ChangeNotifier {
       kind: _Kind.smoke, x: at.dx + _rand(-3, 3), y: at.dy,
       vx: _rand(-14, 14), vy: _rand(20, 45),
       life: _rand(0.9, 1.5), drag: 0.95,
-      size0: _rand(4, 7) * scale, size1: _rand(16, 26) * scale,
+      size0: _rand(5, 8) * scale, size1: _rand(20, 30) * scale,
       rot: _rnd.nextDouble() * pi * 2, vrot: _rand(-1, 1),
-      c0: const Color(0x70A8ADBA), c1: const Color(0x00606070),
+      c0: const Color(0xB8B4B8C4), c1: const Color(0x00606070),
     ));
   }
 
