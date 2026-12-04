@@ -4,10 +4,11 @@ part of 'game_screen.dart';
 //
 // Lasers are thin, fast, glowing bolts fired from the ship's wing cannons.
 // The weapon upgrade level (1..10) decides the look and the firing pattern:
-//   L1-2  single red bolt, wings take turns
-//   L3-5  twin bolts, both wings at once
-//   L6-8  quad bolts: wings + inner cannons, brighter and faster
-//   L9-10 quad bolts + a heavy centre bolt every second volley
+// Wings always take turns (right, then left, then right...).
+//   L1-2  single red bolt from the firing wing
+//   L3-5  two bolts per volley: wing + inner cannon on the firing side
+//   L6-8  same, brighter and faster
+//   L9-10 same + a heavy centre bolt every second volley
 // Enemy ships fire green bolts from alternating wings.
 
 final Paint _laserGlowPaint = Paint()
@@ -169,20 +170,16 @@ extension _GameScreenWeaponsExt on _GameScreenState {
       );
     }
 
+    // Wings always take turns: one volley from the right wing, the next
+    // from the left, and so on. Upgrades add guns on the firing side.
+    _lastFiredLeft = !_lastFiredLeft;
+    final side = _lastFiredLeft ? -1.0 : 1.0;
     if (lvl <= 2) {
-      // Single bolt, wings take turns.
-      _lastFiredLeft = !_lastFiredLeft;
-      shot(cx + (_lastFiredLeft ? -wingDx : wingDx), wingY, damage);
-    } else if (lvl <= 5) {
-      // Twin bolts from both wings.
-      shot(cx - wingDx, wingY, part(0.6));
-      shot(cx + wingDx, wingY, part(0.6));
+      shot(cx + side * wingDx, wingY, damage);
     } else {
-      // Quad bolts: wings + inner cannons.
-      shot(cx - wingDx, wingY, part(0.4));
-      shot(cx + wingDx, wingY, part(0.4));
-      shot(cx - innerDx, innerY, part(0.4));
-      shot(cx + innerDx, innerY, part(0.4));
+      // Wing cannon + inner cannon on the same side.
+      shot(cx + side * wingDx, wingY, part(0.6));
+      shot(cx + side * innerDx, innerY, part(0.6));
       if (lvl >= 9 && _bulletFrameCount.isEven) {
         // Heavy centre bolt every second volley.
         shot(cx, noseY, part(0.8), t: 'laser4', sp: 0.03);
@@ -193,7 +190,6 @@ extension _GameScreenWeaponsExt on _GameScreenState {
     final int wsLevel = _cards.has(CardId.weaponStorm)
         ? _cards.levelOf(CardId.weaponStorm)
         : 0;
-    final side = _lastFiredLeft ? -1.0 : 1.0;
     if (wsLevel >= 1) shot(cx + side * W * 0.06, wingY, damage, t: 'green');
     if (wsLevel >= 2) {
       shot(cx + side * W * 0.09, wingY, damage, t: 'red', sp: 0.025);
@@ -203,7 +199,6 @@ extension _GameScreenWeaponsExt on _GameScreenState {
       shot(cx - W * 0.17, wingY, damage, t: 'orange');
       shot(cx + W * 0.17, wingY, damage, t: 'orange');
     }
-    if (lvl > 2) _lastFiredLeft = !_lastFiredLeft;
 
     _setState_(() => _bullets.addAll(shots));
     for (final b in shots) {
