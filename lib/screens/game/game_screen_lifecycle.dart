@@ -84,6 +84,8 @@ extension _GameScreenLifecycleExt on _GameScreenState {
     if (!_preRun) return;
     _setState_(() {
       _preRun = false;
+      _introStart = _vfx.time; // ship flies in from the bottom
+      _holdDir = 0;
       _currentReach = 0;
       _currentReachDouble = 0.0;
       _lastQuestReach = 0;
@@ -278,7 +280,11 @@ extension _GameScreenLifecycleExt on _GameScreenState {
       _showLevelOver = false;
       _fallingObjects.clear();
       _bullets.clear();
-      _bulletFrameCount = 0;
+      _drones.clear();
+      _ringBombs.clear();
+      _arcs.clear();
+      _bombTimer = 0;
+      _droneRespawn = 0;
       _lastFiredLeft = false;
       _rockets.clear();
       _rocketFrameCount = 0;
@@ -297,11 +303,7 @@ extension _GameScreenLifecycleExt on _GameScreenState {
       _cards.reset();
       _vfx.clear();
       _shieldRegenAccum = 0.0;
-      _droneAngle = 0.0;
       _luckUltraAccum = 0.0;
-      _droneActiveAccum = 0.0;
-      _droneVisible = true;
-      _dronePositions.clear();
 
       // Boss reset
       _bossPhase = BossPhase.inactive;
@@ -386,7 +388,11 @@ extension _GameScreenLifecycleExt on _GameScreenState {
     _setState_(() {
       _fallingObjects.clear();
       _bullets.clear();
-      _bulletFrameCount = 0;
+      _drones.clear();
+      _ringBombs.clear();
+      _arcs.clear();
+      _bombTimer = 0;
+      _droneRespawn = 0;
       _lastFiredLeft = false;
       _rockets.clear();
       _rocketFrameCount = 0;

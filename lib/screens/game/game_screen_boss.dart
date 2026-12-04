@@ -409,6 +409,9 @@ extension _GameScreenBossExt on _GameScreenState {
         _vfx.hit(Offset(bulletX, bulletY), _bulletColor(bullet.type));
         _vfx.explosion(Offset(bulletX, bulletY), scale: 0.35);
         _bossHP = max(0, _bossHP - bullet.damage);
+        if (bullet.type == 'chain') {
+          _chainZap(Offset(bulletX, bulletY), bullet.damage, null);
+        }
         // Mermi boss'a isabet hasarını göster
         _showFloatingText(
           bulletX,

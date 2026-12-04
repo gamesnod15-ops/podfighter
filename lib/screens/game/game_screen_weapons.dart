@@ -79,6 +79,8 @@ extension _GameScreenWeaponsExt on _GameScreenState {
         return const _LaserStyle(Color(0xFFFF5A1F), 3.1, 34);
       case 'laser4':
         return const _LaserStyle(Color(0xFFFF2E8A), 4.4, 44);
+      case 'chain':
+        return const _LaserStyle(Color(0xFF4DF3FF), 5.0, 50);
       case 'green':
         return const _LaserStyle(Color(0xFF2EFF7A), 2.4, 26);
       case 'red':
@@ -104,6 +106,7 @@ extension _GameScreenWeaponsExt on _GameScreenState {
         _preRun ||
         bossDialoguePause ||
         _podDead ||
+        _introActive ||
         _screenSize.isEmpty) {
       return;
     }
@@ -120,13 +123,12 @@ extension _GameScreenWeaponsExt on _GameScreenState {
     final now = _fireClock.elapsedMilliseconds;
     if (now - _lastFireFrame < intervalMs) return;
     _lastFireFrame = now;
-    _bulletFrameCount++; // volley counter
 
     final W = _screenSize.width;
     final H = _screenSize.height;
     final sw = _shipWidth;
     final cx = W * _podPositionX + 12;
-    final cy = H - 114;
+    final cy = H - 114 + _introLift;
     double nx(double px) => px / W;
     double ny(double py) => py / H;
 
@@ -173,19 +175,8 @@ extension _GameScreenWeaponsExt on _GameScreenState {
     final side = _lastFiredLeft ? -1.0 : 1.0;
     shot(cx + side * wingDx, wingY, damage);
 
-    // Weapon Storm card: extra coloured side cannons.
-    final int wsLevel = _cards.has(CardId.weaponStorm)
-        ? _cards.levelOf(CardId.weaponStorm)
-        : 0;
-    if (wsLevel >= 1) shot(cx + side * W * 0.06, wingY, damage, t: 'green');
-    if (wsLevel >= 2) {
-      shot(cx + side * W * 0.09, wingY, damage, t: 'red', sp: 0.025);
-    }
-    if (wsLevel >= 3) shot(cx + side * W * 0.13, wingY, damage, t: 'purple');
-    if (wsLevel >= 4) {
-      shot(cx - W * 0.17, wingY, damage, t: 'orange');
-      shot(cx + W * 0.17, wingY, damage, t: 'orange');
-    }
+    // Weapon upgrade card: chain laser from the nose (own cooldown).
+    _tryFireChainLaser(cx, cy, damage, isCrit);
 
     _setState_(() => _bullets.addAll(shots));
     for (final b in shots) {
@@ -277,6 +268,8 @@ extension _GameScreenWeaponsExt on _GameScreenState {
       }
     }
 
+    _drawRingBombs(canvas);
+    _drawLightning(canvas);
     _paintShield(canvas);
   }
 
@@ -471,6 +464,7 @@ extension _GameScreenWeaponsExt on _GameScreenState {
       _holdDir = 0;
       return;
     }
+    if (_introActive) return;
     _targetPodX = (_podPositionX + _holdDir * 0.08).clamp(0.05, 0.95);
     _targetTilt = -_holdDir * 0.22;
     _tryFire();
@@ -609,5 +603,25 @@ extension _GameScreenWeaponsExt on _GameScreenState {
       _screenSize.height * r.yPosition,
     );
     return c + Offset(-sin(r.angle), cos(r.angle)) * 24;
+  }
+}
+
+extension _GameScreenIntroExt on _GameScreenState {
+  /// 0..1 progress of the run-start fly-in.
+  double get _introProgress =>
+      ((_vfx.time - _introStart) / _GameScreenState._introDuration).clamp(
+        0.0,
+        1.0,
+      );
+
+  /// True while the ship is still flying in (controls are locked).
+  bool get _introActive => !_preRun && _introProgress < 1.0;
+
+  /// How far (px) the ship is pushed down below its normal place: fully off
+  /// screen before the run starts, easing to 0 during the fly-in.
+  double get _introLift {
+    if (_preRun) return 320;
+    final t = Curves.easeOutCubic.transform(_introProgress);
+    return 320 * (1 - t);
   }
 }

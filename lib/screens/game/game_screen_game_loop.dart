@@ -279,162 +279,6 @@ extension _GameScreenGameLoopExt on _GameScreenState {
           }
         }
       }
-
-      if (_cards.droneRadius > 0 && !_isEnding && !_preRun) {
-        // On/off cycle: her frame delta hesabı yerine sabit ~16ms (60fps)
-        _droneActiveAccum += 0.016;
-        if (_droneActiveAccum >= 5.0) {
-          _droneActiveAccum = 0.0;
-          _droneVisible = !_droneVisible;
-        }
-      }
-      // === DRONE: nesnelere doğru git ve topla / tara ===
-      if (_cards.droneRadius > 0 && _droneVisible && !_isEnding && !_preRun) {
-        final dScreenW = MediaQuery.of(context).size.width;
-        final dScreenH = MediaQuery.of(context).size.height;
-        final droneRadiusNorm = _cards.droneRadius / dScreenW;
-        for (final obj in _fallingObjects) {
-          if (obj.yPosition < -0.05 || obj.yPosition > 1.0) continue;
-          final dx = obj.xPosition - _podPositionX;
-          const podCY = 0.85;
-          final dyRaw = (obj.yPosition - podCY) * dScreenW / dScreenH;
-          final dist = sqrt(dx * dx + dyRaw * dyRaw);
-          if (dist > droneRadiusNorm) continue;
-          final p = obj.assetPath;
-          final isDangerObj =
-              p.endsWith('gray-rock.png') ||
-              p.endsWith('rock.png') ||
-              p.contains('spacestationdamaged') ||
-              p.contains('stationdamaged');
-          if (isDangerObj) {
-            if (_cards.droneShootsAt) {
-              obj.hitPoints -= 1;
-              if (obj.hitPoints <= 0) {
-                _explodeObject(obj);
-                _shakeScreen(2.0);
-
-                // Reset as rock (not diamond) to keep diamond count normal
-                obj.yPosition = -0.3;
-                obj.xPosition = _safeRandomX(random);
-                obj.rotationSpeed =
-                    (0.01 + random.nextDouble() * 0.04) *
-                    (random.nextBool() ? 1 : -1);
-                const droneRockReset = [
-                  'assets/images/level-assets/gray-rock.png',
-                  'assets/images/level-assets/rock.png',
-                ];
-                obj.assetPath =
-                    droneRockReset[random.nextInt(droneRockReset.length)];
-                final drHp = _getMaxHitPoints(random);
-                obj.hitPoints = drHp;
-                obj.maxHitPoints = drHp;
-              }
-            }
-          } else {
-            int reward = 5;
-            if (p.contains('red')) {
-              reward = 15;
-            } else if (p.contains('blue') || p.contains('accent')) {
-              reward = 12;
-            } else if (p.contains('orange')) {
-              reward = 10;
-            } else if (p.contains('box')) {
-              reward = 150;
-            } else if (p.contains('station')) {
-              reward = 100;
-            }
-            final int collected = (reward * _cards.coinMultiplier).round();
-            _coins += collected;
-            _taskRefresh++;
-            AudioService().playSound('collect');
-            try {
-              _showFloatingText(
-                dScreenW * obj.xPosition,
-                dScreenH * obj.yPosition,
-                '+$collected',
-              );
-            } catch (_) {}
-            obj.yPosition = -0.2;
-            obj.xPosition = _safeRandomX(random);
-            obj.rotationSpeed =
-                (0.01 + random.nextDouble() * 0.04) *
-                (random.nextBool() ? 1 : -1);
-            const droneReset = [
-              'assets/images/level-assets/blue-diamond.png',
-              'assets/images/level-assets/orange-diamond.png',
-              'assets/images/level-assets/red-diamond.png',
-            ];
-            obj.assetPath = droneReset[random.nextInt(droneReset.length)];
-            obj.hitPoints = 1;
-            obj.maxHitPoints = 1;
-          }
-        }
-      }
-      // Drone hedef pozisyonlarını güncelle (en yakın nesnelere doğru)
-      if (_cards.droneRadius > 0 && _droneVisible && !_isEnding) {
-        _droneAngle += 0.04;
-        final dSW = MediaQuery.of(context).size.width;
-        final dSH = MediaQuery.of(context).size.height;
-        final podPX = dSW * _podPositionX + 25;
-        final podPY = dSH - 90.0;
-        final count = _cards.droneCount;
-
-        // Ekrandaki görünür nesneleri mesafeye göre sırala
-        final visibleObjs = _fallingObjects
-            .where((o) => o.yPosition > -0.05 && o.yPosition < 0.95)
-            .toList();
-        visibleObjs.sort((a, b) {
-          final dA =
-              (a.xPosition - _podPositionX).abs() + (a.yPosition - 0.85).abs();
-          final dB =
-              (b.xPosition - _podPositionX).abs() + (b.yPosition - 0.85).abs();
-          return dA.compareTo(dB);
-        });
-
-        // Önceki pozisyonları kaydet (smooth interpolation için)
-        final prevPositions = List<Offset>.from(_dronePositions);
-        _dronePositions.clear();
-        final usedIndices = <int>{};
-        for (int i = 0; i < count; i++) {
-          if (i < visibleObjs.length) {
-            // Her drone farklı bir nesneye gitsin
-            int targetIdx = -1;
-            for (int j = 0; j < visibleObjs.length; j++) {
-              if (!usedIndices.contains(j)) {
-                targetIdx = j;
-                usedIndices.add(j);
-                break;
-              }
-            }
-            if (targetIdx >= 0) {
-              final target = visibleObjs[targetIdx];
-              final tx = dSW * target.xPosition + 37.5;
-              final ty = dSH * target.yPosition + 37.5;
-              // Smooth interpolation toward target
-              final prevX = (i < prevPositions.length)
-                  ? prevPositions[i].dx
-                  : podPX;
-              final prevY = (i < prevPositions.length)
-                  ? prevPositions[i].dy
-                  : podPY;
-              _dronePositions.add(
-                Offset(
-                  prevX + (tx - prevX) * 0.06,
-                  prevY + (ty - prevY) * 0.06,
-                ),
-              );
-            } else {
-              _dronePositions.add(Offset(podPX, podPY));
-            }
-          } else {
-            // Nesne yoksa pod etrafında orbit
-            final angle = _droneAngle + (2 * pi * i / count);
-            _dronePositions.add(
-              Offset(podPX + cos(angle) * 40, podPY + sin(angle) * 14),
-            );
-          }
-        }
-      }
     } // end if (!bossActive) — falling objects & drone
 
     // === WEAPON: auto-fire bullets & collision with dangerous rocks ===
@@ -458,9 +302,14 @@ extension _GameScreenGameLoopExt on _GameScreenState {
           if (!isDangerRock) continue;
           if ((bullet.xPosition - obj.xPosition).abs() < 0.09 &&
               (bullet.yPosition - obj.yPosition).abs() < 0.09) {
-            // Hit the rock — decrement hitPoints
-            obj.hitPoints--;
+            // Hit the rock — decrement hitPoints (chain laser destroys it
+            // outright and jumps on to nearby targets)
+            final isChain = bullet.type == 'chain';
+            obj.hitPoints -= isChain ? 999 : 1;
             bulletsToRemove.add(bullet);
+            if (isChain) {
+              _chainZap(_objCenterPx(obj), bullet.damage, obj);
+            }
             _vfx.hit(
               Offset(
                 _screenSize.width * bullet.xPosition,
@@ -789,6 +638,13 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             );
             if (hit != null) {
               enemyBulletsToRemove.add(bullet);
+              if (bullet.type == 'chain') {
+                _chainZap(
+                  Offset(_screenSize.width * hit.x, _screenSize.height * hit.y),
+                  bullet.damage,
+                  hit,
+                );
+              }
               _vfx.hit(
                 Offset(
                   _screenSize.width * bullet.xPosition,
@@ -861,6 +717,10 @@ extension _GameScreenGameLoopExt on _GameScreenState {
         }
       }
     }
+
+    // Guard drones and ring bombs (also during the boss fight).
+    _updateDrones(random);
+    _updateRingBombs(random);
 
     if (endNow) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

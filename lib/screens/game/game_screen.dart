@@ -53,6 +53,7 @@ part 'game_screen_lifecycle.dart';
 part 'game_screen_extensions.dart';
 part 'game_screen_vfx.dart';
 part 'game_screen_weapons.dart';
+part 'game_screen_specials.dart';
 
 class GameScreen extends StatefulWidget {
   final DistanceGoalSystem? goalSystem;
@@ -96,7 +97,6 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   // === WEAPON SYSTEM ===
   int _weaponLevel = 0; // loaded from storage; >= 1 means pod shoots
   final List<Bullet> _bullets = [];
-  int _bulletFrameCount = 0; // volley counter
   int _lastFireFrame = -100000; // ms on [_fireClock] of the last volley
   final Stopwatch _fireClock = Stopwatch()..start();
   int _holdDir = 0; // held on-screen move arrow: -1 left, 1 right, 0 none
@@ -106,6 +106,18 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   Offset _shieldHitAt = Offset.zero; // hit direction relative to the ship
   double _shieldUpTime = -10; // vfx time the shield was last raised
   bool _shieldWasUp = false;
+
+  // Run start: the ship flies in from below the screen
+  double _introStart = -100; // vfx time the fly-in started
+  static const double _introDuration = 1.3; // seconds
+
+  // Special weapons (weapon upgrade card) and guard drones
+  final List<_LightningArc> _arcs = [];
+  final List<_RingBomb> _ringBombs = [];
+  double _bombTimer = 0;
+  int _lastChainMs = -100000;
+  final List<_GuardDrone> _drones = [];
+  double _droneRespawn = 0;
   bool _lastFiredLeft = false; // hangi namlu son ates etti
 
   // === ROCKET LAUNCHER ===
@@ -197,12 +209,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   List<PowerCardDef> _offeredCards = [];
   static const int _cardMilestoneInterval = 80; // her 80km'de bir kart
   double _shieldRegenAccum = 0.0; // shield regen timer (saniye)
-  double _droneAngle = 0.0; // drone orbit angle (radians)
   double _luckUltraAccum = 0.0; // luck field ULTRA fuel timer (saniye)
-  double _droneActiveAccum = 0.0; // drone 5s on/off cycle timer
-  bool _droneVisible = true; // drone currently active/visible
-  // Drone target positions (each drone tracks the nearest object)
-  final List<Offset> _dronePositions = [];
   int get _refuelPrice => 100 + _speedUpgradeLevel * 50;
 
   // ─── VISUAL EFFECTS (particles, glow, explosions) ──────────────────────
@@ -344,6 +351,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           onPanDown: (details) {
             if (_showCardSelection || _showLevelOver) return;
             if (_holdDir != 0) return; // a move arrow is held
+            if (_introActive) return; // ship is still flying in
             if (_uiTouched) return;
             _targetPodX = (details.localPosition.dx / screenW).clamp(
               0.05,
@@ -354,6 +362,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           onPanUpdate: (details) {
             if (_showCardSelection || _showLevelOver) return;
             if (_holdDir != 0) return; // a move arrow is held
+            if (_introActive) return; // ship is still flying in
             if (_uiTouched) return;
             _targetPodX = (details.localPosition.dx / screenW).clamp(
               0.05,
@@ -370,6 +379,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           onTapDown: (details) {
             if (_showCardSelection || _showLevelOver) return;
             if (_holdDir != 0) return; // a move arrow is held
+            if (_introActive) return; // ship is still flying in
             if (_uiTouched) {
               _uiTouched = false;
               return;
@@ -415,7 +425,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                 ),
               ),
               Positioned(
-                bottom: 50, // Fixed position at the bottom
+                bottom: 50 - _introLift, // flies in from below at run start
                 left: screenW * _podPositionX - 20,
                 child: _podDead
                     ? const SizedBox(width: 64, height: 128)
@@ -840,11 +850,10 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                 (ft) => _AnimatedDamageText(key: ValueKey(ft.id), ft: ft),
               ),
               // === DRONES ===
-              if (!_showLevelOver &&
-                  !_preRun &&
-                  _cards.droneRadius > 0 &&
-                  _droneVisible)
-                Positioned.fill(child: IgnorePointer(child: _buildDrones())),
+              if (!_showLevelOver && !_preRun && _drones.isNotEmpty)
+                Positioned.fill(
+                  child: IgnorePointer(child: _buildDroneLayer()),
+                ),
               // === HUD — always on top of all game objects ===
               // === ROCKET HUD (bottom-right) ===
               // === MOVE ARROWS (bottom-left / bottom-right) ===
