@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -23,6 +24,7 @@ class _CardSelectionOverlayState extends State<CardSelectionOverlay>
     with TickerProviderStateMixin {
   late final AnimationController _entranceCtrl;
   late final AnimationController _glowCtrl;
+  late final AnimationController _floatCtrl;
   final List<AnimationController> _cardCtrls = [];
   final List<Animation<double>> _cardFades = [];
   final List<Animation<Offset>> _cardSlides = [];
@@ -39,6 +41,10 @@ class _CardSelectionOverlayState extends State<CardSelectionOverlay>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat(reverse: true);
+    _floatCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    )..repeat();
 
     for (var i = 0; i < widget.cards.length; i++) {
       final ctrl = AnimationController(
@@ -71,6 +77,7 @@ class _CardSelectionOverlayState extends State<CardSelectionOverlay>
   void dispose() {
     _entranceCtrl.dispose();
     _glowCtrl.dispose();
+    _floatCtrl.dispose();
     for (final controller in _cardCtrls) {
       controller.dispose();
     }
@@ -147,7 +154,7 @@ class _CardSelectionOverlayState extends State<CardSelectionOverlay>
                                       position: _cardSlides[i],
                                       child: FadeTransition(
                                         opacity: _cardFades[i],
-                                        child: _buildCard(i),
+                                        child: _floating(i, _buildCard(i)),
                                       ),
                                     ),
                                   ),
@@ -254,6 +261,19 @@ class _CardSelectionOverlayState extends State<CardSelectionOverlay>
             ? [Expanded(child: line), const SizedBox(width: 6), diamond]
             : [diamond, const SizedBox(width: 6), Expanded(child: line)],
       ),
+    );
+  }
+
+  /// Kartın yavaşça yukarı aşağı süzülmesi; her kart farklı fazda.
+  Widget _floating(int index, Widget child) {
+    return AnimatedBuilder(
+      animation: _floatCtrl,
+      child: child,
+      builder: (_, c) {
+        final phase = index * 2 * math.pi / 3;
+        final dy = math.sin(_floatCtrl.value * 2 * math.pi + phase) * 4;
+        return Transform.translate(offset: Offset(0, dy), child: c);
+      },
     );
   }
 
