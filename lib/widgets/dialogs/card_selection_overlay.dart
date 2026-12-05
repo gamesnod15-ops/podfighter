@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -122,21 +121,22 @@ class _CardSelectionOverlayState extends State<CardSelectionOverlay>
                         const SizedBox(height: 24),
                         LayoutBuilder(
                           builder: (context, constraints) {
-                            const spacing = 4.0;
-                            final cardCount = widget.cards.length.clamp(1, 3);
+                            // Kartlar her zaman 3'lü düzene göre boyutlanır;
+                            // daha az kart varsa ortalanır.
+                            const spacing = 2.0;
                             final cardWidth =
-                                (constraints.maxWidth -
-                                    (spacing * (cardCount - 1))) /
-                                cardCount;
-                            final imageHeight = math.max(
-                              100.0,
-                              math.min(148.0, cardWidth * 1.22),
-                            );
+                                (constraints.maxWidth - (spacing * 2)) / 3;
 
                             return Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: List.generate(widget.cards.length, (i) {
-                                return Expanded(
+                                return SizedBox(
+                                  width:
+                                      cardWidth +
+                                      (i == widget.cards.length - 1
+                                          ? 0
+                                          : spacing),
                                   child: Padding(
                                     padding: EdgeInsets.only(
                                       right: i == widget.cards.length - 1
@@ -147,7 +147,7 @@ class _CardSelectionOverlayState extends State<CardSelectionOverlay>
                                       position: _cardSlides[i],
                                       child: FadeTransition(
                                         opacity: _cardFades[i],
-                                        child: _buildCard(i, imageHeight),
+                                        child: _buildCard(i),
                                       ),
                                     ),
                                   ),
@@ -190,24 +190,14 @@ class _CardSelectionOverlayState extends State<CardSelectionOverlay>
                 ],
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Bir kart sec',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.48),
-                fontSize: 12,
-                letterSpacing: 2,
-              ),
-            ),
           ],
         );
       },
     );
   }
 
-  Widget _buildCard(int index, double imageHeight) {
+  Widget _buildCard(int index) {
     final card = widget.cards[index];
-    final nextLevel = (widget.runState.levelOf(card.id) + 1).clamp(1, 5);
     final isSelected = _selectedIndex == index;
     final isDimmed = _selectedIndex != null && !isSelected;
 
@@ -221,41 +211,10 @@ class _CardSelectionOverlayState extends State<CardSelectionOverlay>
         child: GestureDetector(
           onTap: () => _pick(index),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  card.name,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFF77DBFF),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    height: 1.2,
-                    shadows: [
-                      Shadow(color: Colors.white, blurRadius: 10),
-                      Shadow(color: Color(0xFF39D2FF), blurRadius: 18),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Image.asset(
-                  _powerCardImage(card.id),
-                  height: imageHeight,
-                  fit: BoxFit.contain,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  card.levelDescriptions[nextLevel - 1],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.78),
-                    fontSize: 10,
-                    height: 1.35,
-                  ),
-                ),
-              ],
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: AspectRatio(
+              aspectRatio: 300 / 470,
+              child: Image.asset(_powerCardImage(card.id), fit: BoxFit.contain),
             ),
           ),
         ),
