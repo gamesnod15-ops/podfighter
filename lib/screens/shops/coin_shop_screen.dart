@@ -151,18 +151,36 @@ class _CoinShopScreenState extends State<CoinShopScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
+          // Full-screen space art (nebula + planet rim at the top), the
+          // same one the Pod Filosu screen uses.
           Positioned.fill(
             child: Image.asset(
-              '$_gm/arkaplan_temiz_uzay.png',
+              'assets/images/pod-fleet/arkaplan.png',
               fit: BoxFit.cover,
-              alignment: Alignment.bottomCenter,
+              alignment: Alignment.topCenter,
             ),
           ),
-          // The clean background is plain above the planet; add the
-          // design's starfield, soft nebula and the planet rim top-right.
-          const Positioned.fill(
-            child: IgnorePointer(
-              child: CustomPaint(painter: _MarketSkyPainter()),
+          // The market pack's glowing planet along the bottom edge.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (r) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF)],
+                stops: [0.0, 0.45],
+              ).createShader(r),
+              child: AspectRatio(
+                aspectRatio: 928 / 420,
+                child: Image.asset(
+                  '$_gm/arkaplan_temiz_uzay.png',
+                  fit: BoxFit.fitWidth,
+                  alignment: Alignment.bottomCenter,
+                ),
+              ),
             ),
           ),
           SafeArea(
@@ -446,78 +464,4 @@ class _CoinShopScreenState extends State<CoinShopScreen> {
     }
     return number.toString();
   }
-}
-
-/// Faint stars, two soft nebula glows and a planet rim peeking in at the
-/// top-right, over the plain part of the market background.
-class _MarketSkyPainter extends CustomPainter {
-  const _MarketSkyPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    void glow(Offset c, double r, Color color) {
-      canvas.drawCircle(
-        c,
-        r,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [color, color.withValues(alpha: 0)],
-          ).createShader(Rect.fromCircle(center: c, radius: r)),
-      );
-    }
-
-    glow(Offset(w * 0.08, h * 0.30), w * 0.55, const Color(0x2A5A2FB0));
-    glow(Offset(w * 0.95, h * 0.55), w * 0.60, const Color(0x22165FC8));
-    glow(Offset(w * 0.20, h * 0.72), w * 0.45, const Color(0x1A3A1F8F));
-
-    // Planet rim, top-right.
-    final pc = Offset(w * 1.22, h * 0.035);
-    final pr = w * 0.42;
-    canvas.drawCircle(
-      pc,
-      pr,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.6, 0.1),
-          colors: const [Color(0xFF0A2A55), Color(0xFF030B1C)],
-        ).createShader(Rect.fromCircle(center: pc, radius: pr)),
-    );
-    canvas.drawCircle(
-      pc,
-      pr,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w * 0.018
-        ..color = const Color(0xAA3FA9FF)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.02),
-    );
-    canvas.drawCircle(
-      pc,
-      pr,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w * 0.004
-        ..color = const Color(0xCC9FDBFF),
-    );
-
-    // Stars (fixed seed so they don't jump between frames).
-    final rnd = math.Random(2205);
-    final star = Paint();
-    for (var i = 0; i < 140; i++) {
-      final p = Offset(rnd.nextDouble() * w, rnd.nextDouble() * h * 0.86);
-      final big = rnd.nextDouble() < 0.12;
-      star.color = Colors.white.withValues(
-        alpha: big
-            ? 0.55 + rnd.nextDouble() * 0.35
-            : 0.15 + rnd.nextDouble() * 0.3,
-      );
-      canvas.drawCircle(p, big ? 1.3 : 0.7, star);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _MarketSkyPainter oldDelegate) => false;
 }
