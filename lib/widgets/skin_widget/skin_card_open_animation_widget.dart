@@ -1,16 +1,20 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-/// Kapalı skin kartının açılış animasyonu.
+/// Skin kartının açılış animasyonu.
 ///
-/// Akış: kart mavi platformun üstünde belirir ve süzülür → dokununca çerçeve
-/// ısınır, etrafında enerji halkası döner → ortada nadirlik renginde ışık
-/// patlaması olur → çerçeve parçalanıp dağılır, skin ışınların içinden büyür
-/// → "SKİNİ AL" ile kapanır.
+/// Kart, koleksiyondaki görseliyle (değiştirilmeden) mavi platformun üstünde
+/// süzülür. Dokununca: kart nadirlik renginde ısınıp parlar, etrafında enerji
+/// halkası döner, içinde skin'in ışıktan silueti belirir → patlama: çerçeve
+/// parçalara ayrılıp dışa savrulur, yumuşak ışınların içinden skin çıkar.
 class SkinCardOpenAnimationWidget extends StatefulWidget {
-  /// Nadirlik rengi; çerçeve, amblem ve ışık patlaması bu renkte olur.
+  /// Koleksiyonda görünen kart görseli.
+  final String cardAsset;
+
+  /// Nadirlik rengi; parlama, halka ve ışınlar bu renkte olur.
   final Color accentColor;
   final String skinAsset;
   final String skinName;
@@ -19,6 +23,7 @@ class SkinCardOpenAnimationWidget extends StatefulWidget {
 
   const SkinCardOpenAnimationWidget({
     super.key,
+    required this.cardAsset,
     required this.accentColor,
     required this.skinAsset,
     required this.skinName,
@@ -48,11 +53,14 @@ class SkinCardOpenAnimationWidget extends StatefulWidget {
 
 enum _Phase { intro, idle, opening, revealed, dismissing }
 
-class _Fragment {
-  final Alignment corner;
+/// Kartın kenar parçası (3x4 ızgaranın dış hücreleri).
+class _Piece {
+  final int col;
+  final int row;
   final Offset dir;
   final double spin;
-  _Fragment(this.corner, this.dir, this.spin);
+  final double dist;
+  _Piece(this.col, this.row, this.dir, this.spin, this.dist);
 }
 
 class _Spark {
@@ -63,27 +71,29 @@ class _Spark {
   _Spark(this.angle, this.speed, this.size, this.delay);
 }
 
-const double _cardW = 200;
-const double _cardH = 262;
+// Kart PNG'si 132x168 oranında.
+const double _cardW = 184;
+const double _cardH = _cardW * 168 / 132;
+const int _pieceCols = 3;
+const int _pieceRows = 4;
 
 class _SkinCardOpenAnimationWidgetState
     extends State<SkinCardOpenAnimationWidget>
     with TickerProviderStateMixin {
   static const double _stageW = 360;
   static const double _stageH = 470;
-  // Kartın merkezi sahnenin ortasından biraz yukarıda, platform altta.
   static const double _cardCenterY = -30;
   static const double _platformY = 150;
 
-  static const Duration _autoOpenDelay = Duration(milliseconds: 650);
+  static const Duration _autoOpenDelay = Duration(milliseconds: 500);
   static const Duration _autoDismissDelay = Duration(milliseconds: 900);
 
   late final AnimationController _intro;
-  late final AnimationController _loop; // süzülme, halka ve ışın dönüşü
+  late final AnimationController _loop;
   late final AnimationController _open;
   late final AnimationController _dismiss;
 
-  late final List<_Fragment> _fragments;
+  late final List<_Piece> _pieces;
   late final List<_Spark> _sparks;
 
   _Phase _phase = _Phase.intro;
@@ -92,26 +102,34 @@ class _SkinCardOpenAnimationWidgetState
   void initState() {
     super.initState();
     final rng = Random();
-    _fragments = [
-      for (final a in const [
-        Alignment.topLeft,
-        Alignment.topRight,
-        Alignment.bottomLeft,
-        Alignment.bottomRight,
-      ])
-        _Fragment(
-          a,
-          Offset(a.x, a.y * 1.1) * (0.9 + rng.nextDouble() * 0.3),
-          (rng.nextDouble() - 0.5) * 1.2,
-        ),
-    ];
+    _pieces = [];
+    for (var r = 0; r < _pieceRows; r++) {
+      for (var c = 0; c < _pieceCols; c++) {
+        final edge =
+            r == 0 || c == 0 || r == _pieceRows - 1 || c == _pieceCols - 1;
+        if (!edge) continue;
+        final dx = c - (_pieceCols - 1) / 2;
+        final dy = r - (_pieceRows - 1) / 2;
+        final len = sqrt(dx * dx + dy * dy);
+        final dir = len == 0 ? const Offset(0, -1) : Offset(dx / len, dy / len);
+        _pieces.add(
+          _Piece(
+            c,
+            r,
+            dir,
+            (rng.nextDouble() - 0.5) * 0.9,
+            70 + rng.nextDouble() * 60,
+          ),
+        );
+      }
+    }
     _sparks = List.generate(
-      34,
+      30,
       (_) => _Spark(
         rng.nextDouble() * 2 * pi,
-        120 + rng.nextDouble() * 170,
-        1.5 + rng.nextDouble() * 3,
-        rng.nextDouble() * 0.25,
+        110 + rng.nextDouble() * 160,
+        1.4 + rng.nextDouble() * 2.6,
+        rng.nextDouble() * 0.3,
       ),
     );
 
@@ -122,7 +140,7 @@ class _SkinCardOpenAnimationWidgetState
 
     _intro = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 650),
+      duration: const Duration(milliseconds: 550),
     );
     _intro.addStatusListener((s) {
       if (s != AnimationStatus.completed || !mounted) return;
@@ -134,7 +152,7 @@ class _SkinCardOpenAnimationWidgetState
 
     _open = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2600),
+      duration: const Duration(milliseconds: 3000),
     );
     _open.addStatusListener((s) {
       if (s != AnimationStatus.completed || !mounted) return;
@@ -216,6 +234,7 @@ class _SkinCardOpenAnimationWidgetState
 
   Widget _buildStage() {
     final accent = widget.accentColor;
+    final light = Color.lerp(accent, Colors.white, 0.55)!;
     final loopV = _loop.value;
     final open = _phase == _Phase.opening
         ? _open.value
@@ -225,32 +244,36 @@ class _SkinCardOpenAnimationWidgetState
     final dismissT = _phase == _Phase.dismissing ? _dismiss.value : 0.0;
     final fadeOut = 1.0 - Curves.easeIn.transform(dismissT);
 
-    // Aşamalar
-    final charge = _seg(open, 0.0, 0.34, Curves.easeIn); // çerçeve ısınır
-    final swirl = _seg(open, 0.04, 0.30); // enerji halkası belirir
-    final swirlOut = _seg(open, 0.36, 0.48); // halka söner
-    final burst = _seg(open, 0.28, 0.42, Curves.easeOutCubic); // patlama
-    final breakT = _seg(open, 0.40, 0.80, Curves.easeOutCubic); // parçalanma
-    final skinIn = _seg(open, 0.44, 0.86, Curves.elasticOut);
-    final skinFade = _seg(open, 0.44, 0.56);
-    final settle = _seg(open, 0.55, 1.0, Curves.easeOut); // ışınlar yatışır
+    // --- Zaman çizelgesi (GIF'teki sıra) ---
+    final glowUp = _seg(open, 0.0, 0.22, Curves.easeOut); // kenarlar parlar
+    final ring = _seg(open, 0.10, 0.30); // halka belirir
+    final ringOut = _seg(open, 0.42, 0.55); // halka söner
+    final fill = _seg(open, 0.24, 0.42, Curves.easeIn); // içi ışıkla dolar
+    final silhouette = _seg(open, 0.28, 0.42); // skin silueti
+    final burst = _seg(open, 0.36, 0.48, Curves.easeOutCubic);
+    final breakT = _seg(open, 0.45, 0.85, Curves.easeOutCubic);
+    final skinIn = _seg(open, 0.46, 0.62, Curves.easeOut);
+    final skinPop = _seg(open, 0.46, 0.75, Curves.easeOutBack);
+    final settle = _seg(open, 0.62, 1.0, Curves.easeOut);
 
     final introT = Curves.easeOutBack.transform(_intro.value);
-    final bob = sin(loopV * 2 * pi * 2) * 6 * (1 - charge);
-    final shake = _phase == _Phase.opening && open < 0.34
-        ? sin(open * 160) * 4 * charge
-        : 0.0;
-    final idlePulse = 0.5 + 0.5 * sin(loopV * 2 * pi * 3);
+    final bob = sin(loopV * 2 * pi * 2) * 6 * (1 - glowUp);
+    final pulse = 0.5 + 0.5 * sin(loopV * 2 * pi * 3);
 
-    // Işın şiddeti: patlamada tepe yapar, sonra hale olarak kalır.
-    final rays = burst * (1.0 - 0.55 * settle);
-    final flash = burst * (1.0 - _seg(open, 0.42, 0.62));
+    final cardCenter = Offset(0, _cardCenterY + bob);
+    final cardVisible = open < 0.46;
 
-    final cardVisible =
-        _phase == _Phase.intro || _phase == _Phase.idle || open < 0.42;
-    final skinVisible = open > 0.44;
-
-    final cardCenter = Offset(shake, _cardCenterY + bob);
+    // Kartın arkasındaki renkli hale
+    final backGlow = _phase == _Phase.intro
+        ? 0.0
+        : (0.18 + 0.08 * pulse) * (1 - glowUp) +
+              glowUp * (0.95 + 0.05 * burst) * (1 - 0.5 * settle);
+    // Işınlar: ısınırken hafif, patlamada güçlü, sonra yumuşak hale
+    final rays = max(glowUp * 0.45, burst * (1 - 0.45 * settle));
+    // GIF'teki dikey ışık sütunu
+    final beam =
+        (glowUp * (1 - ringOut) * 0.7 + burst * (1 - _seg(open, 0.5, 0.7)))
+            .clamp(0.0, 1.0);
 
     return SizedBox(
       width: _stageW,
@@ -268,87 +291,122 @@ class _SkinCardOpenAnimationWidgetState
                 opacity: _intro.value.clamp(0.0, 1.0),
                 child: CustomPaint(
                   size: const Size(300, 90),
-                  painter: _PlatformPainter(
-                    t: loopV,
-                    boost: charge * (1 - settle * 0.6),
-                  ),
+                  painter: _PlatformPainter(t: loopV, boost: glowUp * 0.6),
                 ),
               ),
             ),
-            // Dönen ışınlar (patlama ve sonrasındaki hale)
+            // Arka hale
+            if (backGlow > 0.001)
+              Transform.translate(
+                offset: cardCenter,
+                child: _SoftGlow(
+                  color: accent,
+                  size: 300 + 120 * burst,
+                  opacity: backGlow.clamp(0.0, 1.0),
+                ),
+              ),
+            // Yumuşak ışınlar
             if (rays > 0.001)
               Transform.translate(
                 offset: const Offset(0, _cardCenterY),
                 child: CustomPaint(
-                  size: const Size(_stageW * 1.3, _stageW * 1.3),
+                  size: const Size(_stageW * 1.25, _stageW * 1.25),
                   painter: _RaysPainter(
                     color: accent,
                     intensity: rays,
-                    rotation: loopV * 2 * pi * 0.25,
-                    reach: 0.55 + 0.45 * burst,
+                    rotation: loopV * 2 * pi * 0.12,
+                    reach: 0.6 + 0.4 * burst,
                   ),
                 ),
               ),
-            // Kapalı kart
+            if (beam > 0.001)
+              Transform.translate(
+                offset: Offset(0, _cardCenterY),
+                child: CustomPaint(
+                  size: const Size(120, _stageH),
+                  painter: _BeamPainter(color: accent, intensity: beam),
+                ),
+              ),
+            // Halkanın arka yarısı (kartın arkasından geçer)
+            if (ring > 0 && ringOut < 1)
+              Transform.translate(
+                offset: cardCenter,
+                child: CustomPaint(
+                  size: const Size(_cardW * 1.75, _cardH),
+                  painter: _RingPainter(
+                    color: accent,
+                    angle: open * 2 * pi * 2.6,
+                    opacity: ring * (1 - ringOut),
+                    front: false,
+                  ),
+                ),
+              ),
+            // Kart (orijinal görsel)
             if (cardVisible)
               Transform.translate(
                 offset: cardCenter,
                 child: Transform.scale(
-                  scale: _phase == _Phase.intro ? introT : 1.0 + 0.05 * charge,
-                  child: _ClosedCard(
+                  scale: _phase == _Phase.intro ? introT : 1.0 + 0.04 * glowUp,
+                  child: _GlowingCard(
+                    asset: widget.cardAsset,
                     accent: accent,
-                    glow: 0.35 + 0.25 * idlePulse * (1 - charge) + charge,
-                    heat: max(charge * 0.35, burst),
+                    edgeGlow: glowUp,
+                    fill: fill,
+                    idlePulse: _phase == _Phase.idle ? pulse : 0,
                   ),
                 ),
               ),
-            // Parçalanıp dağılan çerçeve
-            if (open >= 0.40 && breakT < 1)
-              for (final f in _fragments)
-                _buildFragment(f, breakT, accent, cardCenter),
+            // Kartın içinde beliren ışıktan skin silueti
+            if (silhouette > 0 && skinIn < 1)
+              Transform.translate(
+                offset: cardCenter,
+                child: Opacity(
+                  opacity: (silhouette * (1 - skinIn)).clamp(0.0, 1.0),
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+                    child: ColorFiltered(
+                      colorFilter: ColorFilter.mode(
+                        Color.lerp(light, Colors.white, 0.5)!,
+                        BlendMode.srcIn,
+                      ),
+                      child: Image.asset(
+                        widget.skinAsset,
+                        width: 150,
+                        height: 150,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            // Parçalanan çerçeve
+            if (open >= 0.45 && breakT < 1)
+              for (final p in _pieces)
+                _buildPiece(p, breakT, accent, cardCenter),
             // Kıvılcımlar
-            if (open > 0.36 && open < 0.95)
+            if (open > 0.40 && open < 0.98)
               Transform.translate(
                 offset: const Offset(0, _cardCenterY),
                 child: CustomPaint(
                   size: const Size(_stageW, _stageW),
                   painter: _SparksPainter(
                     sparks: _sparks,
-                    t: _seg(open, 0.36, 0.95),
+                    t: _seg(open, 0.40, 0.98),
                     color: accent,
                   ),
                 ),
-              ),
-            // Kartın etrafında dönen enerji halkası
-            if (swirl > 0 && swirlOut < 1)
-              Transform.translate(
-                offset: cardCenter,
-                child: CustomPaint(
-                  size: const Size(_cardW * 1.7, _cardH),
-                  painter: _SwirlPainter(
-                    color: accent,
-                    angle: open * 2 * pi * 3.2,
-                    opacity: swirl * (1 - swirlOut),
-                  ),
-                ),
-              ),
-            // Merkez parlaması
-            if (flash > 0.001)
-              Transform.translate(
-                offset: const Offset(0, _cardCenterY),
-                child: _Flash(color: accent, t: flash),
               ),
             // Skin
-            if (skinVisible)
+            if (skinIn > 0)
               Transform.translate(
                 offset: Offset(
                   0,
-                  _cardCenterY + sin(loopV * 2 * pi * 2) * 5 * settle,
+                  _cardCenterY + sin(loopV * 2 * pi * 2) * 4 * settle,
                 ),
                 child: Opacity(
-                  opacity: skinFade,
+                  opacity: skinIn,
                   child: Transform.scale(
-                    scale: 0.2 + 0.8 * skinIn,
+                    scale: 0.78 + 0.22 * skinPop,
                     child: Image.asset(
                       widget.skinAsset,
                       width: 190,
@@ -359,19 +417,31 @@ class _SkinCardOpenAnimationWidgetState
                   ),
                 ),
               ),
-            // Alt yazılar
-            if (_phase == _Phase.idle)
+            // Halkanın ön yarısı
+            if (ring > 0 && ringOut < 1)
               Transform.translate(
-                offset: Offset(0, _platformY + 70 + bob * 0.3),
-                child: _GlowLabel(
-                  text: 'KARTI AÇ',
-                  colors: const [
-                    Color(0xFFFFD700),
-                    Color(0xFFFFFFFF),
-                    Color(0xFFFFAA00),
-                  ],
-                  glow: const Color(0xFFFFC400),
-                  pulse: idlePulse,
+                offset: cardCenter,
+                child: CustomPaint(
+                  size: const Size(_cardW * 1.75, _cardH),
+                  painter: _RingPainter(
+                    color: accent,
+                    angle: open * 2 * pi * 2.6,
+                    opacity: ring * (1 - ringOut),
+                    front: true,
+                  ),
+                ),
+              ),
+            // Patlama anındaki parlama
+            if (burst > 0 && open < 0.62)
+              Transform.translate(
+                offset: const Offset(0, _cardCenterY),
+                child: _SoftGlow(
+                  color: Colors.white,
+                  size: 140 + 160 * burst,
+                  opacity: (burst * (1 - _seg(open, 0.46, 0.62)) * 0.9).clamp(
+                    0.0,
+                    1.0,
+                  ),
                 ),
               ),
             if (_phase == _Phase.revealed || _phase == _Phase.dismissing)
@@ -393,13 +463,9 @@ class _SkinCardOpenAnimationWidgetState
                     const SizedBox(height: 12),
                     _GlowLabel(
                       text: 'SKİNİ AL',
-                      colors: [
-                        Color.lerp(accent, Colors.white, 0.2)!,
-                        Colors.white,
-                        accent,
-                      ],
+                      colors: [light, Colors.white, accent],
                       glow: accent,
-                      pulse: idlePulse,
+                      pulse: pulse,
                     ),
                   ],
                 ),
@@ -410,37 +476,40 @@ class _SkinCardOpenAnimationWidgetState
     );
   }
 
-  Widget _buildFragment(
-    _Fragment f,
-    double t,
-    Color accent,
-    Offset cardCenter,
-  ) {
-    const halfW = _cardW / 2;
-    const halfH = _cardH / 2;
-    final opacity = (1 - t * 1.15).clamp(0.0, 1.0);
-    final local = Offset(f.corner.x * halfW / 2, f.corner.y * halfH / 2);
+  Widget _buildPiece(_Piece p, double t, Color accent, Offset cardCenter) {
+    const pw = _cardW / _pieceCols;
+    const ph = _cardH / _pieceRows;
+    final local = Offset(
+      (p.col + 0.5) * pw - _cardW / 2,
+      (p.row + 0.5) * ph - _cardH / 2,
+    );
+    final opacity = (1 - t * 1.1).clamp(0.0, 1.0);
     return Transform.translate(
-      offset: cardCenter + local + f.dir * (150 * t),
+      offset: cardCenter + local + p.dir * (p.dist * t),
       child: Transform.rotate(
-        angle: f.spin * t,
+        angle: p.spin * t,
         child: Opacity(
           opacity: opacity,
           child: SizedBox(
-            width: halfW,
-            height: halfH,
+            width: pw,
+            height: ph,
             child: ClipRect(
               child: OverflowBox(
                 minWidth: _cardW,
                 maxWidth: _cardW,
                 minHeight: _cardH,
                 maxHeight: _cardH,
-                alignment: f.corner,
-                child: _ClosedCard(
+                alignment: Alignment(
+                  -1 + 2 * p.col / (_pieceCols - 1),
+                  -1 + 2 * p.row / (_pieceRows - 1),
+                ),
+                child: _GlowingCard(
+                  asset: widget.cardAsset,
                   accent: accent,
-                  glow: 1.0,
-                  heat: 1.0,
-                  frameOnly: true,
+                  edgeGlow: 1,
+                  fill: 1,
+                  idlePulse: 0,
+                  hollow: true,
                 ),
               ),
             ),
@@ -452,51 +521,144 @@ class _SkinCardOpenAnimationWidgetState
 }
 
 // -----------------------------------------------------------------------------
-// Kapalı kart: koyu zemin, nadirlik renginde neon çerçeve, kanatlı amblem.
+// Kart: orijinal PNG + nadirlik renginde parlama katmanları.
 // -----------------------------------------------------------------------------
-class _ClosedCard extends StatelessWidget {
+class _GlowingCard extends StatelessWidget {
+  final String asset;
   final Color accent;
-  final double glow; // çerçeve parlaklığı
-  final double heat; // iç kısmın ışıkla dolması 0..1
-  final bool frameOnly;
+  final double edgeGlow; // kenar parlaması 0..1
+  final double fill; // içinin ışıkla dolması 0..1
+  final double idlePulse;
 
-  const _ClosedCard({
+  /// Parçalarda ortası boşalmış, sadece parlayan çerçeve kalsın.
+  final bool hollow;
+
+  const _GlowingCard({
+    required this.asset,
     required this.accent,
-    required this.glow,
-    required this.heat,
-    this.frameOnly = false,
+    required this.edgeGlow,
+    required this.fill,
+    required this.idlePulse,
+    this.hollow = false,
   });
+
+  /// Görseli açan (parlatan) renk matrisi.
+  static const List<double> _brighten = [
+    1.6, 0, 0, 0, 60, //
+    0, 1.6, 0, 0, 60, //
+    0, 0, 1.6, 0, 60, //
+    0, 0, 0, 1, 0, //
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final light = Color.lerp(accent, Colors.white, 0.5)!;
+    final card = Image.asset(
+      asset,
+      width: _cardW,
+      height: _cardH,
+      fit: BoxFit.fill,
+      filterQuality: FilterQuality.high,
+    );
+    final haloOpacity = (0.25 + 0.15 * idlePulse + 0.75 * edgeGlow).clamp(
+      0.0,
+      1.0,
+    );
+    if (hollow) {
+      // Parçalar: yalnızca çerçeve bandı kalır, içi boşalmıştır.
+      final ring = ClipPath(
+        clipper: const _FrameRingClipper(),
+        child: ColorFiltered(
+          colorFilter: ColorFilter.mode(light, BlendMode.modulate),
+          child: ColorFiltered(
+            colorFilter: const ColorFilter.matrix(_brighten),
+            child: card,
+          ),
+        ),
+      );
+      return SizedBox(
+        width: _cardW,
+        height: _cardH,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: 6,
+                  sigmaY: 6,
+                  tileMode: TileMode.decal,
+                ),
+                child: ring,
+              ),
+            ),
+            ring,
+          ],
+        ),
+      );
+    }
     return SizedBox(
       width: _cardW,
       height: _cardH,
       child: Stack(
-        alignment: Alignment.center,
+        clipBehavior: Clip.none,
         children: [
-          CustomPaint(
-            size: const Size(_cardW, _cardH),
-            painter: _CardFramePainter(
-              accent: accent,
-              glow: glow,
-              heat: heat,
-              frameOnly: frameOnly,
+          // Kart şeklinde dış parlama
+          Positioned.fill(
+            child: Opacity(
+              opacity: haloOpacity,
+              child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: 8 + 14 * edgeGlow,
+                  sigmaY: 8 + 14 * edgeGlow,
+                  tileMode: TileMode.decal,
+                ),
+                child: ColorFiltered(
+                  colorFilter: ColorFilter.mode(light, BlendMode.srcIn),
+                  child: card,
+                ),
+              ),
             ),
           ),
-          if (!frameOnly)
-            Opacity(
-              opacity: (1 - heat * 1.4).clamp(0.0, 1.0),
-              child: ColorFiltered(
-                colorFilter: ColorFilter.mode(
-                  Color.lerp(accent, Colors.white, 0.3)!,
-                  BlendMode.modulate,
+          if (!hollow) card,
+          // Isınma: kartın kendisi renkle aydınlanır (görsel aynen altta kalır)
+          if (edgeGlow > 0 || hollow)
+            Positioned.fill(
+              child: Opacity(
+                opacity: hollow ? 1 : (0.35 * edgeGlow).clamp(0.0, 1.0),
+                child: ColorFiltered(
+                  colorFilter: ColorFilter.mode(
+                    hollow ? light : accent,
+                    BlendMode.modulate,
+                  ),
+                  child: ColorFiltered(
+                    colorFilter: const ColorFilter.matrix(_brighten),
+                    child: card,
+                  ),
                 ),
-                child: Image.asset(
-                  'assets/images/skin-collection/card_emblem.png',
-                  width: 92,
-                  height: 74,
-                  filterQuality: FilterQuality.medium,
+              ),
+            ),
+          // İçin ışıkla dolması
+          if (fill > 0 && !hollow)
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.all(_cardW * 0.06),
+                child: Opacity(
+                  opacity: fill.clamp(0.0, 1.0),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      gradient: RadialGradient(
+                        radius: 0.85,
+                        colors: [
+                          Colors.white,
+                          light.withValues(alpha: 0.92),
+                          accent.withValues(alpha: 0.55),
+                        ],
+                        stops: const [0.0, 0.5, 1.0],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -506,178 +668,108 @@ class _ClosedCard extends StatelessWidget {
   }
 }
 
-Path _chamferRect(Rect r, double c) {
-  return Path()
-    ..moveTo(r.left + c, r.top)
-    ..lineTo(r.right - c, r.top)
-    ..lineTo(r.right, r.top + c)
-    ..lineTo(r.right, r.bottom - c)
-    ..lineTo(r.right - c, r.bottom)
-    ..lineTo(r.left + c, r.bottom)
-    ..lineTo(r.left, r.bottom - c)
-    ..lineTo(r.left, r.top + c)
-    ..close();
-}
-
-class _CardFramePainter extends CustomPainter {
-  final Color accent;
-  final double glow;
-  final double heat;
-  final bool frameOnly;
-
-  _CardFramePainter({
-    required this.accent,
-    required this.glow,
-    required this.heat,
-    required this.frameOnly,
-  });
+/// Kartın yalnızca dış çerçeve bandını bırakan kırpma.
+class _FrameRingClipper extends CustomClipper<Path> {
+  const _FrameRingClipper();
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final outer = Rect.fromLTWH(6, 6, size.width - 12, size.height - 12);
-    final inner = outer.deflate(13);
-    final outerPath = _chamferRect(outer, 16);
-    final innerPath = _chamferRect(inner, 9);
-    final g = glow.clamp(0.0, 1.5);
-    final light = Color.lerp(accent, Colors.white, 0.45)!;
-
-    // Dış hale
-    canvas.drawPath(
-      outerPath,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 10
-        ..color = accent.withValues(alpha: (0.25 + 0.4 * g).clamp(0.0, 1.0))
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 10 + 10 * g),
-    );
-
-    if (!frameOnly) {
-      // Koyu zemin
-      canvas.drawPath(
-        innerPath,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0E1420), Color(0xFF05080E), Color(0xFF111826)],
-          ).createShader(inner),
+  Path getClip(Size size) {
+    final band = size.width * 0.085;
+    return Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size)
+      ..addRect(
+        Rect.fromLTWH(
+          band,
+          band,
+          size.width - band * 2,
+          size.height - band * 2,
+        ),
       );
-      canvas.save();
-      canvas.clipPath(innerPath);
-      // Hafif çapraz yansıma
-      canvas.drawPath(
-        Path()
-          ..moveTo(inner.left, inner.top + inner.height * 0.30)
-          ..lineTo(inner.left + inner.width * 0.55, inner.top)
-          ..lineTo(inner.left + inner.width * 0.75, inner.top)
-          ..lineTo(inner.left, inner.top + inner.height * 0.48)
-          ..close(),
-        Paint()..color = Colors.white.withValues(alpha: 0.035),
-      );
-      // Amblemin arkasındaki daire
-      canvas.drawCircle(
-        inner.center,
-        inner.width * 0.36,
-        Paint()
-          ..color = accent.withValues(alpha: (0.06 + 0.06 * g).clamp(0.0, 1.0))
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-      );
-      // Isınma: iç kısım ışıkla dolar
-      if (heat > 0) {
-        final h = heat.clamp(0.0, 1.0);
-        canvas.drawRect(
-          inner,
-          Paint()
-            ..shader =
-                RadialGradient(
-                  colors: [
-                    Colors.white.withValues(alpha: h),
-                    light.withValues(alpha: h * 0.95),
-                    accent.withValues(alpha: h * 0.55),
-                  ],
-                  stops: const [0.0, 0.45, 1.0],
-                ).createShader(
-                  Rect.fromCircle(
-                    center: inner.center,
-                    radius: inner.height * 0.6,
-                  ),
-                ),
-        );
-      }
-      canvas.restore();
-    }
-
-    // Çerçeve bandı
-    final band = Path.combine(PathOperation.difference, outerPath, innerPath);
-    canvas.drawPath(
-      band,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color.lerp(accent, Colors.black, 0.55)!,
-            Color.lerp(accent, Colors.black, 0.75)!,
-            Color.lerp(accent, Colors.black, 0.5)!,
-          ],
-        ).createShader(outer),
-    );
-    final edgeColor = Color.lerp(
-      accent,
-      Colors.white,
-      (0.15 + 0.35 * (g - 0.4)).clamp(0.0, 1.0),
-    )!;
-    canvas.drawPath(
-      outerPath,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.6
-        ..color = edgeColor,
-    );
-    canvas.drawPath(
-      innerPath,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
-        ..color = edgeColor,
-    );
-    canvas.drawPath(
-      _chamferRect(inner.deflate(6), 6),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = accent.withValues(alpha: 0.35 + 0.3 * g.clamp(0.0, 1.0)),
-    );
-    // Köşe braketleri
-    final bracket = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = light;
-    const l = 26.0;
-    for (final sx in [-1.0, 1.0]) {
-      for (final sy in [-1.0, 1.0]) {
-        final cx = sx < 0 ? outer.left : outer.right;
-        final cy = sy < 0 ? outer.top : outer.bottom;
-        canvas.drawPath(
-          Path()
-            ..moveTo(cx - sx * (16 + l), cy)
-            ..lineTo(cx - sx * 16, cy)
-            ..lineTo(cx, cy - sy * 16)
-            ..lineTo(cx, cy - sy * (16 + l)),
-          bracket,
-        );
-      }
-    }
   }
 
   @override
-  bool shouldRepaint(covariant _CardFramePainter old) =>
-      old.accent != accent ||
-      old.glow != glow ||
-      old.heat != heat ||
-      old.frameOnly != frameOnly;
+  bool shouldReclip(covariant _FrameRingClipper oldClipper) => false;
+}
+
+/// GIF'teki gibi kartın arkasından yukarı-aşağı uzanan ışık sütunu.
+class _BeamPainter extends CustomPainter {
+  final Color color;
+  final double intensity;
+
+  _BeamPainter({required this.color, required this.intensity});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final light = Color.lerp(color, Colors.white, 0.6)!;
+    final a = intensity.clamp(0.0, 1.0);
+    final vertical = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        light.withValues(alpha: 0),
+        light.withValues(alpha: 0.75 * a),
+        Colors.white.withValues(alpha: 0.9 * a),
+        light.withValues(alpha: 0.75 * a),
+        light.withValues(alpha: 0),
+      ],
+      stops: const [0.0, 0.3, 0.5, 0.7, 1.0],
+    ).createShader(rect);
+    final c = size.center(Offset.zero);
+    canvas.drawRect(
+      Rect.fromCenter(center: c, width: size.width * 0.18, height: size.height),
+      Paint()
+        ..shader = vertical
+        ..blendMode = BlendMode.plus
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
+    canvas.drawRect(
+      Rect.fromCenter(center: c, width: 3, height: size.height * 0.85),
+      Paint()
+        ..shader = vertical
+        ..blendMode = BlendMode.plus
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _BeamPainter old) =>
+      old.intensity != intensity || old.color != color;
+}
+
+/// Yumuşak, dairesel ışık.
+class _SoftGlow extends StatelessWidget {
+  final Color color;
+  final double size;
+  final double opacity;
+
+  const _SoftGlow({
+    required this.color,
+    required this.size,
+    required this.opacity,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              color.withValues(alpha: opacity),
+              color.withValues(alpha: opacity * 0.45),
+              color.withValues(alpha: 0),
+            ],
+            stops: const [0.0, 0.4, 1.0],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -719,7 +811,6 @@ class _PlatformPainter extends CustomPainter {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
       );
     }
-    // Dönen parlak yay
     canvas.drawArc(
       Rect.fromCenter(center: c, width: w * 0.75, height: h * 0.75 * 0.62),
       t * 2 * pi,
@@ -731,7 +822,6 @@ class _PlatformPainter extends CustomPainter {
         ..color = const Color(0xFF9BE3FF).withValues(alpha: 0.7)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
     );
-    // Merkez ışık
     canvas.drawOval(
       Rect.fromCenter(center: c, width: 60, height: 14),
       Paint()
@@ -747,7 +837,7 @@ class _PlatformPainter extends CustomPainter {
       old.t != t || old.boost != boost;
 }
 
-/// Merkezden yayılan, dönen ışık hüzmeleri.
+/// Merkezden yayılan yumuşak ışık hüzmeleri.
 class _RaysPainter extends CustomPainter {
   final Color color;
   final double intensity;
@@ -766,44 +856,32 @@ class _RaysPainter extends CustomPainter {
     final c = size.center(Offset.zero);
     final maxR = size.width / 2 * reach;
     final a = intensity.clamp(0.0, 1.0);
+    final light = Color.lerp(color, Colors.white, 0.5)!;
 
-    // Yumuşak hale
-    canvas.drawCircle(
-      c,
-      maxR * 0.75,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            Color.lerp(color, Colors.white, 0.4)!.withValues(alpha: 0.75 * a),
-            color.withValues(alpha: 0.35 * a),
-            color.withValues(alpha: 0),
-          ],
-          stops: const [0.0, 0.4, 1.0],
-        ).createShader(Rect.fromCircle(center: c, radius: maxR * 0.75)),
-    );
+    final shader = RadialGradient(
+      colors: [
+        light.withValues(alpha: a),
+        color.withValues(alpha: 0.6 * a),
+        color.withValues(alpha: 0),
+      ],
+      stops: const [0.0, 0.4, 1.0],
+    ).createShader(Rect.fromCircle(center: c, radius: maxR));
 
-    const count = 30;
-    final paint = Paint()
-      ..blendMode = BlendMode.plus
-      ..shader = RadialGradient(
-        colors: [
-          Colors.white.withValues(alpha: 0.9 * a),
-          color.withValues(alpha: 0.65 * a),
-          color.withValues(alpha: 0),
-        ],
-        stops: const [0.0, 0.35, 1.0],
-      ).createShader(Rect.fromCircle(center: c, radius: maxR));
+    const count = 40;
     for (var i = 0; i < count; i++) {
-      final ang = rotation + i * 2 * pi / count;
-      final len = maxR * (i.isEven ? 1.0 : 0.68);
-      final half = i % 3 == 0 ? 0.05 : 0.028;
+      final ang = rotation + i * 2 * pi / count + (i.isOdd ? 0.03 : 0);
+      final len = maxR * (0.55 + 0.45 * ((i * 37) % 11) / 10);
+      final half = 0.018 + 0.035 * ((i * 53) % 7) / 6;
       canvas.drawPath(
         Path()
           ..moveTo(c.dx, c.dy)
           ..lineTo(c.dx + cos(ang - half) * len, c.dy + sin(ang - half) * len)
           ..lineTo(c.dx + cos(ang + half) * len, c.dy + sin(ang + half) * len)
           ..close(),
-        paint,
+        Paint()
+          ..shader = shader
+          ..blendMode = BlendMode.plus
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
       );
     }
   }
@@ -816,16 +894,19 @@ class _RaysPainter extends CustomPainter {
       old.color != color;
 }
 
-/// Kartın etrafında eğik yörüngede dönen enerji şeridi.
-class _SwirlPainter extends CustomPainter {
+/// Kartın etrafında eğik yörüngede dönen, uzun kuyruklu enerji halkası.
+/// [front] true ise yörüngenin öndeki yarısı, false ise arkadaki yarısı çizilir.
+class _RingPainter extends CustomPainter {
   final Color color;
   final double angle;
   final double opacity;
+  final bool front;
 
-  _SwirlPainter({
+  _RingPainter({
     required this.color,
     required this.angle,
     required this.opacity,
+    required this.front,
   });
 
   @override
@@ -833,37 +914,60 @@ class _SwirlPainter extends CustomPainter {
     final c = size.center(Offset.zero);
     canvas.save();
     canvas.translate(c.dx, c.dy);
-    canvas.rotate(-0.28);
-    final rect = Rect.fromCenter(
-      center: Offset.zero,
-      width: size.width,
-      height: size.width * 0.32,
-    );
-    final light = Color.lerp(color, Colors.white, 0.55)!;
+    canvas.rotate(-0.22);
+    final rx = size.width / 2;
+    final ry = size.width * 0.15;
+    final light = Color.lerp(color, Colors.white, 0.6)!;
+
+    // İki parlak baş, her birinin arkasında uzun kuyruk.
     for (var k = 0; k < 2; k++) {
-      final start = angle + k * pi;
-      for (var i = 0; i < 6; i++) {
-        final a = (opacity * (1 - i / 6)).clamp(0.0, 1.0);
-        canvas.drawArc(
-          rect,
-          start - i * 0.22,
-          0.24,
-          false,
+      final head = angle + k * pi;
+      const segs = 22;
+      const tailLen = 2.2; // radyan
+      for (var i = 0; i < segs; i++) {
+        final a0 = head - tailLen * i / segs;
+        final a1 = head - tailLen * (i + 1) / segs;
+        final mid = (a0 + a1) / 2;
+        // sin > 0 → yörüngenin alt/ön yarısı
+        final isFront = sin(mid) > 0;
+        if (isFront != front) continue;
+        final f = 1 - i / segs;
+        canvas.drawLine(
+          Offset(cos(a0) * rx, sin(a0) * ry),
+          Offset(cos(a1) * rx, sin(a1) * ry),
           Paint()
-            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5 + 8 * f
             ..strokeCap = StrokeCap.round
-            ..strokeWidth = 5.0 - i * 0.6
-            ..color = (i == 0 ? light : color).withValues(alpha: a)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+            ..color = Color.lerp(
+              color,
+              light,
+              f,
+            )!.withValues(alpha: (opacity * f).clamp(0.0, 1.0))
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 + 3 * f),
         );
+        if (f > 0.55) {
+          canvas.drawLine(
+            Offset(cos(a0) * rx, sin(a0) * ry),
+            Offset(cos(a1) * rx, sin(a1) * ry),
+            Paint()
+              ..strokeWidth = 2.2 * f
+              ..strokeCap = StrokeCap.round
+              ..color = Colors.white.withValues(
+                alpha: (opacity * f).clamp(0.0, 1.0),
+              ),
+          );
+        }
       }
     }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _SwirlPainter old) =>
-      old.angle != angle || old.opacity != opacity || old.color != color;
+  bool shouldRepaint(covariant _RingPainter old) =>
+      old.angle != angle ||
+      old.opacity != opacity ||
+      old.color != color ||
+      old.front != front;
 }
 
 /// Patlamada dışa savrulan kıvılcımlar.
@@ -884,7 +988,7 @@ class _SparksPainter extends CustomPainter {
       final d = s.speed * Curves.easeOut.transform(lt);
       final dir = Offset(cos(s.angle), sin(s.angle));
       canvas.drawLine(
-        c + dir * max(0.0, d - 18),
+        c + dir * max(0.0, d - 14),
         c + dir * d,
         Paint()
           ..strokeWidth = s.size
@@ -898,37 +1002,6 @@ class _SparksPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SparksPainter old) =>
       old.t != t || old.color != color;
-}
-
-/// Patlama anındaki beyaz-sıcak çekirdek.
-class _Flash extends StatelessWidget {
-  final Color color;
-  final double t;
-
-  const _Flash({required this.color, required this.t});
-
-  @override
-  Widget build(BuildContext context) {
-    final size = 120 + 200 * t;
-    final a = t.clamp(0.0, 1.0);
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [
-              Colors.white.withValues(alpha: a),
-              Color.lerp(color, Colors.white, 0.5)!.withValues(alpha: 0.7 * a),
-              color.withValues(alpha: 0),
-            ],
-            stops: const [0.0, 0.35, 1.0],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _GlowLabel extends StatelessWidget {

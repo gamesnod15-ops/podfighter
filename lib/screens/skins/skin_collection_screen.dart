@@ -238,6 +238,9 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
                 color: Colors.black54,
                 alignment: Alignment.center,
                 child: SkinCardOpenAnimationWidget(
+                  cardAsset: SkinCardWidget.assetForType(
+                    _animatingCard!.cardType,
+                  ),
                   accentColor: SkinCardOpenAnimationWidget.accentForCardType(
                     _animatingCard!.cardType,
                   ),
