@@ -17,11 +17,16 @@ class ChestShopSection extends StatefulWidget {
   /// The chest promo popup keeps the default look.
   final bool galaxy;
 
+  /// Extra space between Galaxy rows, in row-grid units (823 wide), so the
+  /// market screen can spread the rows over a tall screen.
+  final double galaxyExtraGap;
+
   const ChestShopSection({
     super.key,
     this.coinSystem,
     this.onCoinsChanged,
     this.galaxy = false,
+    this.galaxyExtraGap = 0,
   });
 
   @override
@@ -508,7 +513,8 @@ class _ChestShopSectionState extends State<ChestShopSection>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) SizedBox(height: galaxyRowGap * u),
+              if (i > 0)
+                SizedBox(height: (galaxyRowGap + widget.galaxyExtraGap) * u),
               rows[i],
             ],
           ],

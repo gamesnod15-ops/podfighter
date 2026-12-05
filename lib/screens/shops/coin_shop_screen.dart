@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:pod_fighter/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
@@ -157,6 +158,13 @@ class _CoinShopScreenState extends State<CoinShopScreen> {
               alignment: Alignment.bottomCenter,
             ),
           ),
+          // The clean background is plain above the planet; add the
+          // design's starfield, soft nebula and the planet rim top-right.
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(painter: _MarketSkyPainter()),
+            ),
+          ),
           SafeArea(
             child: LayoutBuilder(
               builder: (context, c) {
@@ -177,11 +185,28 @@ class _CoinShopScreenState extends State<CoinShopScreen> {
                 Widget img(String name) =>
                     Image.asset('$_gm/$name', fit: BoxFit.fill);
 
+                // Tall screens: spread the leftover height over the gaps
+                // instead of packing everything at the top.
                 const footerY = 1508.0;
+                const neededH = footerY + 100 + 150 - _yShift;
+                final extra = math.max(0.0, c.maxHeight / s - neededH);
+                final gHead = extra * 0.08;
+                final gChest = extra * 0.06;
+                final gTitle = extra * 0.10;
+                final gAfterTitle = extra * 0.05;
+                final gPkg = extra * 0.07;
+                final gFooter = extra * 0.07;
+                final dTitle = gHead + 3 * gChest + gTitle;
+                final dPkg = dTitle + gAfterTitle;
+                final dFooter = dPkg + 4 * gPkg + gFooter;
+
                 return SingleChildScrollView(
                   child: SizedBox(
                     width: c.maxWidth,
-                    height: (footerY + 150 - _yShift) * s,
+                    height: math.max(
+                      c.maxHeight,
+                      (footerY + 150 - _yShift + dFooter) * s,
+                    ),
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
@@ -204,25 +229,44 @@ class _CoinShopScreenState extends State<CoinShopScreen> {
                         // ── Chests ──
                         Positioned(
                           left: 54 * s,
-                          top: (191 - _yShift) * s,
+                          top: (191 + gHead - _yShift) * s,
                           width: 823 * s,
                           child: ChestShopSection(
                             coinSystem: widget.coinSystem,
                             onCoinsChanged: widget.onPurchase,
                             galaxy: true,
+                            galaxyExtraGap: gChest,
                           ),
                         ),
 
                         // ── Coin Shop title ──
-                        at(105, 857, 240, 25, img('header_isik_cizgisi.png')),
-                        at(585, 857, 240, 25, img('header_isik_cizgisi.png')),
-                        at(363, 847, 203, 44, img('header_coin_shop.png')),
+                        at(
+                          105,
+                          857 + dTitle,
+                          240,
+                          25,
+                          img('header_isik_cizgisi.png'),
+                        ),
+                        at(
+                          585,
+                          857 + dTitle,
+                          240,
+                          25,
+                          img('header_isik_cizgisi.png'),
+                        ),
+                        at(
+                          363,
+                          847 + dTitle,
+                          203,
+                          44,
+                          img('header_coin_shop.png'),
+                        ),
 
                         // ── Coin packages ──
-                        for (final p in _packages)
+                        for (final (i, p) in _packages.indexed)
                           at(
                             54,
-                            p.y,
+                            p.y + dPkg + i * gPkg,
                             823,
                             96,
                             _buildCoinPackage(
@@ -235,7 +279,7 @@ class _CoinShopScreenState extends State<CoinShopScreen> {
                         // ── Footer: safety note + privacy policy ──
                         at(
                           54,
-                          footerY,
+                          footerY + dFooter,
                           823,
                           40,
                           FittedBox(
@@ -252,7 +296,7 @@ class _CoinShopScreenState extends State<CoinShopScreen> {
                         ),
                         at(
                           254,
-                          footerY + 52,
+                          footerY + dFooter + 52,
                           420,
                           48,
                           GestureDetector(
@@ -402,4 +446,78 @@ class _CoinShopScreenState extends State<CoinShopScreen> {
     }
     return number.toString();
   }
+}
+
+/// Faint stars, two soft nebula glows and a planet rim peeking in at the
+/// top-right, over the plain part of the market background.
+class _MarketSkyPainter extends CustomPainter {
+  const _MarketSkyPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    void glow(Offset c, double r, Color color) {
+      canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [color, color.withValues(alpha: 0)],
+          ).createShader(Rect.fromCircle(center: c, radius: r)),
+      );
+    }
+
+    glow(Offset(w * 0.08, h * 0.30), w * 0.55, const Color(0x2A5A2FB0));
+    glow(Offset(w * 0.95, h * 0.55), w * 0.60, const Color(0x22165FC8));
+    glow(Offset(w * 0.20, h * 0.72), w * 0.45, const Color(0x1A3A1F8F));
+
+    // Planet rim, top-right.
+    final pc = Offset(w * 1.22, h * 0.035);
+    final pr = w * 0.42;
+    canvas.drawCircle(
+      pc,
+      pr,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.6, 0.1),
+          colors: const [Color(0xFF0A2A55), Color(0xFF030B1C)],
+        ).createShader(Rect.fromCircle(center: pc, radius: pr)),
+    );
+    canvas.drawCircle(
+      pc,
+      pr,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.018
+        ..color = const Color(0xAA3FA9FF)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.02),
+    );
+    canvas.drawCircle(
+      pc,
+      pr,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.004
+        ..color = const Color(0xCC9FDBFF),
+    );
+
+    // Stars (fixed seed so they don't jump between frames).
+    final rnd = math.Random(2205);
+    final star = Paint();
+    for (var i = 0; i < 140; i++) {
+      final p = Offset(rnd.nextDouble() * w, rnd.nextDouble() * h * 0.86);
+      final big = rnd.nextDouble() < 0.12;
+      star.color = Colors.white.withValues(
+        alpha: big
+            ? 0.55 + rnd.nextDouble() * 0.35
+            : 0.15 + rnd.nextDouble() * 0.3,
+      );
+      canvas.drawCircle(p, big ? 1.3 : 0.7, star);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MarketSkyPainter oldDelegate) => false;
 }
