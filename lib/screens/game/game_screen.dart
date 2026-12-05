@@ -372,11 +372,15 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     final screenH = screenSize.height;
     // HUD layout (941-wide design grid, see game_hud.dart).
     final hudS = hudScale(screenW);
-    final hudTop = max(MediaQuery.of(context).viewPadding.top, 8.0) + 8;
-    final ctrlSize = (screenW * 0.17).clamp(60.0, 84.0);
+    // Sizes and spots follow the 941x1671 reference screen.
+    final hudTop = 37 * hudS;
+    final padW = 107 * hudS;
+    final fireW = 111 * hudS;
+    final ctrlPad = 14.0; // invisible extra touch margin
+    final ctrlY = screenH * 1514 / 1671;
     final tasksSize = (screenW * 0.13).clamp(50.0, 68.0);
-    final rocketSize = (screenW * 0.155).clamp(60.0, 90.0);
-    final midY = screenH * 0.45;
+    final rocketSize = 140 * hudS;
+    final midY = screenH * 757 / 1671;
 
     return Transform.translate(
       offset: _shakeOffset,
@@ -868,27 +872,23 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   !_showCardSelection &&
                   !_podDead) ...[
                 Positioned(
-                  left: 12,
-                  bottom: 18,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildMoveArrow(-1, ctrlSize),
-                      SizedBox(width: ctrlSize * 0.14),
-                      _buildMoveArrow(1, ctrlSize),
-                    ],
-                  ),
+                  left: 115 * hudS - padW / 2 - ctrlPad,
+                  top: ctrlY - padW * 105 / 107 / 2 - ctrlPad,
+                  child: _buildMovePad(padW, ctrlPad),
                 ),
                 Positioned(
-                  right: 14,
-                  bottom: 18 - ctrlSize * 0.05,
-                  child: _buildFireButton(ctrlSize * 1.1),
+                  right: 113 * hudS - fireW / 2 - ctrlPad,
+                  top: ctrlY - fireW / 2 - ctrlPad,
+                  child: Padding(
+                    padding: EdgeInsets.all(ctrlPad),
+                    child: _buildFireButton(fireW),
+                  ),
                 ),
               ],
               if (_rocketLevel >= 1 && !_showLevelOver && !_preRun)
                 Positioned(
                   top: midY - rocketSize / 2,
-                  right: 12,
+                  right: 109 * hudS - rocketSize / 2,
                   child: IgnorePointer(
                     child: RocketCooldownHud(
                       size: rocketSize,

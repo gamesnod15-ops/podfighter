@@ -472,26 +472,33 @@ extension _GameScreenWeaponsExt on _GameScreenState {
     _targetTilt = -_holdDir * 0.22;
   }
 
-  Widget _buildMoveArrow(int dir, double size) {
-    final pressed = _holdDir == dir;
+  /// Move pad (joystick art). Holding its left half moves left, its right
+  /// half moves right; up/down do nothing. [pad] adds an invisible touch
+  /// margin around the art.
+  Widget _buildMovePad(double width, double pad) {
+    final total = width + pad * 2;
+    void hold(Offset p) {
+      final dir = p.dx < total / 2 ? -1 : 1;
+      if (_holdDir != dir) _setState_(() => _holdDir = dir);
+    }
+
+    void release() {
+      if (_holdDir != 0) _setState_(() => _holdDir = 0);
+    }
+
     return Listener(
       behavior: HitTestBehavior.opaque,
-      onPointerDown: (_) {
-        _setState_(() => _holdDir = dir);
-      },
-      onPointerUp: (_) {
-        if (_holdDir == dir) _setState_(() => _holdDir = 0);
-      },
-      onPointerCancel: (_) {
-        if (_holdDir == dir) _setState_(() => _holdDir = 0);
-      },
-      child: AnimatedScale(
-        duration: const Duration(milliseconds: 90),
-        scale: pressed ? 0.88 : 1.0,
-        child: HudMoveButtonArt(size: size, dir: dir, pressed: pressed),
+      onPointerDown: (e) => hold(e.localPosition),
+      onPointerMove: (e) => hold(e.localPosition),
+      onPointerUp: (_) => release(),
+      onPointerCancel: (_) => release(),
+      child: Padding(
+        padding: EdgeInsets.all(pad),
+        child: HudJoystickArt(width: width, activeDir: _holdDir),
       ),
     );
   }
+
 
   // ── Homing rockets ─────────────────────────────────────────────────────
 

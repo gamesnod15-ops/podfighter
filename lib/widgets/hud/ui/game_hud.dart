@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -339,6 +338,9 @@ class HudBar extends StatelessWidget {
 
 // ── Rocket cooldown ring (right middle) ───────────────────────────────────
 
+/// Rocket timer like the reference: thin segmented outer ring, a thick
+/// cyan arc that fills clockwise as the next rocket charges, a thin inner
+/// ring, the rocket icon and the seconds left.
 class RocketCooldownHud extends StatelessWidget {
   final double size;
   final int secondsLeft;
@@ -355,58 +357,27 @@ class RocketCooldownHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The ring art sits inside 18..495 of its 512 canvas.
-    final img = size * 512 / 477;
-    final off = -size * 18 / 477;
+    final k = size / 140; // reference ring is 140 px wide
     return SizedBox(
       width: size,
       height: size,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: size * 0.9,
-            height: size * 0.9,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFF020A18).withValues(alpha: 0.45),
-            ),
-          ),
-          Positioned(
-            left: off,
-            top: off,
-            width: img,
-            height: img,
-            child: Opacity(
-              opacity: 0.75,
-              child: Image.asset('$_hud/rocket_ring_idle.png'),
-            ),
-          ),
-          Positioned(
-            left: off,
-            top: off,
-            width: img,
-            height: img,
-            child: ClipPath(
-              clipper: _ArcClipper(progress.clamp(0.0, 1.0)),
-              child: Image.asset('$_hud/rocket_ring_active.png'),
-            ),
-          ),
-          Column(
+      child: CustomPaint(
+        painter: _RocketRingPainter(progress.clamp(0.0, 1.0)),
+        child: Center(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Image.asset(
                 '$_hud/ic_rocket.png',
-                width: size * 0.32,
-                height: size * 0.32,
+                width: 38 * k,
+                height: 38 * k,
               ),
-              SizedBox(height: size * 0.03),
+              SizedBox(height: 4 * k),
               Text(
                 '${secondsLeft}s',
                 style: TextStyle(
                   color: _textWhite,
-                  fontSize: size * 0.22,
+                  fontSize: 30 * k,
                   fontWeight: FontWeight.w600,
                   height: 1.0,
                   shadows: _glow(_fuelText),
@@ -414,108 +385,142 @@ class RocketCooldownHud extends StatelessWidget {
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Pie slice from 12 o'clock, clockwise.
-class _ArcClipper extends CustomClipper<Path> {
+class _RocketRingPainter extends CustomPainter {
   final double progress;
-  _ArcClipper(this.progress);
+  _RocketRingPainter(this.progress);
 
   @override
-  Path getClip(Size size) {
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 140;
     final c = size.center(Offset.zero);
-    final r = size.longestSide;
-    if (progress >= 1) return Path()..addRect(Offset.zero & size);
-    return Path()
-      ..moveTo(c.dx, c.dy)
-      ..arcTo(
-        Rect.fromCircle(center: c, radius: r),
-        -math.pi / 2,
-        2 * math.pi * progress,
+    Rect circle(double r) => Rect.fromCircle(center: c, radius: r * k);
+    const top = -math.pi / 2;
+
+    // Dark glass behind the text.
+    canvas.drawCircle(
+      c,
+      56 * k,
+      Paint()..color = const Color(0xFF020A18).withValues(alpha: 0.45),
+    );
+
+    // Outer thin ring in four segments (gaps at 12, 3, 6 and 9 o'clock).
+    final outer = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2 * k
+      ..color = const Color(0xFF2B83C6).withValues(alpha: 0.8);
+    const gap = 0.07;
+    for (int i = 0; i < 4; i++) {
+      canvas.drawArc(
+        circle(68),
+        top + i * math.pi / 2 + gap,
+        math.pi / 2 - gap * 2,
         false,
-      )
-      ..close();
+        outer,
+      );
+    }
+
+    // Track of the charge band.
+    canvas.drawArc(
+      circle(62),
+      0,
+      math.pi * 2,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 9 * k
+        ..color = const Color(0xFF0E3556).withValues(alpha: 0.45),
+    );
+
+    // Inner thin ring.
+    canvas.drawCircle(
+      c,
+      55 * k,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6 * k
+        ..color = const Color(0xFF1F6FA8).withValues(alpha: 0.85),
+    );
+
+    // Charge arc with glow.
+    if (progress > 0) {
+      final sweep = math.pi * 2 * progress;
+      canvas.drawArc(
+        circle(62),
+        top,
+        sweep,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 12 * k
+          ..color = const Color(0xFF22D3FF).withValues(alpha: 0.45)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 4 * k),
+      );
+      canvas.drawArc(
+        circle(62),
+        top,
+        sweep,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 9.5 * k
+          ..color = const Color(0xFF26D9FF),
+      );
+    }
   }
 
   @override
-  bool shouldReclip(covariant _ArcClipper oldClipper) =>
-      oldClipper.progress != progress;
+  bool shouldRepaint(covariant _RocketRingPainter old) =>
+      old.progress != progress;
 }
 
 // ── Controls ──────────────────────────────────────────────────────────────
 
-/// Round move button (left or right) in the HUD's neon style.
-class HudMoveButtonArt extends StatelessWidget {
-  final double size;
-  final int dir;
-  final bool pressed;
-  const HudMoveButtonArt({
+/// Move pad from the HUD pack (hareket_joystick). Only left/right move the
+/// ship; [activeDir] lights up the side that is held.
+class HudJoystickArt extends StatelessWidget {
+  final double width;
+  final int activeDir;
+  const HudJoystickArt({
     super.key,
-    required this.size,
-    required this.dir,
-    required this.pressed,
+    required this.width,
+    required this.activeDir,
   });
 
   @override
   Widget build(BuildContext context) {
-    // round_button.png: circle art inside 12..245 of 256.
-    final img = size * 256 / 233;
-    final off = -size * 12 / 233;
+    final h = width * 105 / 107;
     const accent = Color(0xFF39D8FF);
     return SizedBox(
-      width: size,
-      height: size,
+      width: width,
+      height: h,
       child: Stack(
         clipBehavior: Clip.none,
-        alignment: Alignment.center,
         children: [
-          Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: accent.withValues(alpha: pressed ? 0.55 : 0.18),
-                  blurRadius: pressed ? 18 : 10,
+          if (activeDir != 0)
+            Positioned(
+              left: activeDir < 0 ? width * 0.02 : width * 0.62,
+              top: h * 0.32,
+              width: width * 0.36,
+              height: h * 0.36,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.75),
+                      blurRadius: width * 0.18,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-          Positioned(
-            left: off,
-            top: off,
-            width: img,
-            height: img,
-            child: Opacity(
-              opacity: 0.85,
-              child: Image.asset('$_hud/round_button.png'),
-            ),
-          ),
-          // Soft glow behind the chevron.
-          ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(
-              sigmaX: size * 0.05,
-              sigmaY: size * 0.05,
-            ),
-            child: Image.asset(
-              dir < 0 ? '$_hud/ic_left.png' : '$_hud/ic_right.png',
-              width: size * 0.34,
-              height: size * 0.34,
-              color: accent.withValues(alpha: pressed ? 1.0 : 0.8),
-              colorBlendMode: BlendMode.srcATop,
-            ),
-          ),
-          Image.asset(
-            dir < 0 ? '$_hud/ic_left.png' : '$_hud/ic_right.png',
-            width: size * 0.34,
-            height: size * 0.34,
-            filterQuality: FilterQuality.medium,
-            color: pressed ? Colors.white.withValues(alpha: 0.35) : null,
-            colorBlendMode: pressed ? BlendMode.srcATop : null,
-          ),
+          Positioned.fill(child: Image.asset('$_hud/move_joystick.png')),
         ],
       ),
     );
@@ -542,8 +547,8 @@ class HudFireButtonArt extends StatelessWidget {
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: red.withValues(alpha: pressed ? 0.7 : 0.3),
-            blurRadius: pressed ? 24 : 12,
+            color: red.withValues(alpha: pressed ? 0.7 : 0.0),
+            blurRadius: pressed ? size * 0.3 : 0,
           ),
         ],
       ),
