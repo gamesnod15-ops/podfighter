@@ -5,7 +5,6 @@ import 'package:pod_fighter/widgets/skin_widget/skin_card_open_animation_widget.
 
 import '../../models/skin_models.dart';
 import '../../services/storage_service.dart';
-import '../../widgets/skin_widget/grid_lines_painter.dart';
 import '../../widgets/skin_widget/skin_card_widget.dart';
 
 class SkinCollectionScreen extends StatefulWidget {
@@ -177,7 +176,7 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('$total kart acildi! Skinler koleksiyona eklendi.'),
+          content: Text('$total kart açıldı! Skinler koleksiyona eklendi.'),
           backgroundColor: const Color(0xFF1DB954),
           behavior: SnackBarBehavior.floating,
         ),
@@ -191,185 +190,47 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Görünüm: referans tasarım 928x1648 piksel üzerinden ölçeklenir.
+  // ---------------------------------------------------------------------------
+
+  static const String _assetDir = 'assets/images/skin-collection';
+  static const double _designWidth = 928;
+  static const int _columns = 5;
+
+  bool get _busy => _batchMode || _animatingCard != null;
+
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final s = media.size.width / _designWidth;
+
     return Scaffold(
+      backgroundColor: const Color(0xFF03111F),
       body: Stack(
         children: [
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color.fromARGB(255, 17, 41, 113),
-                  Color.fromARGB(255, 23, 31, 66),
-                  Color.fromARGB(255, 13, 22, 48),
-                ],
-              ),
+          Positioned.fill(
+            child: Image.asset(
+              '$_assetDir/bg.png',
+              fit: BoxFit.cover,
+              alignment: Alignment.bottomCenter,
+              filterQuality: FilterQuality.medium,
             ),
-            child: SafeArea(
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 24,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(15),
-                            onTap: () {
-                              Navigator.pop(context);
-                            },
-                            child: Image.asset(
-                              'assets/images/icons/back-row-ic.png',
-                              width: 36,
-                              height: 36,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        const Text(
-                          'Skin Koleksiyonu',
-                          style: TextStyle(
-                            fontSize: 20,
-                            color: Colors.white,
-                            letterSpacing: 2,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              child: CustomPaint(
-                                painter: GridLinesPainter(
-                                  crossAxisCount: 5,
-                                  crossAxisSpacing: 5.0,
-                                  mainAxisSpacing: 6.0,
-                                  childAspectRatio: 1,
-                                ),
-                              ),
-                            ),
-                          ),
-                          skinCards.isEmpty
-                              ? const Center(
-                                  child: Text(
-                                    'Henuz kart yok.',
-                                    style: TextStyle(color: Colors.white38),
-                                  ),
-                                )
-                              : GridView.builder(
-                                  gridDelegate:
-                                      const SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: 5,
-                                        crossAxisSpacing: 5,
-                                        mainAxisSpacing: 10,
-                                      ),
-                                  itemCount: skinCards.length,
-                                  itemBuilder: (context, index) {
-                                    final card = skinCards[index];
-                                    final podSkin = _podSkinForCard(card);
-                                    return Center(
-                                      child: SkinCardWidget(
-                                        skinCard: card,
-                                        podSkin: podSkin,
-                                        onOpen: () => _openCard(card),
-                                      ),
-                                    );
-                                  },
-                                ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                _buildHeader(s),
+                Expanded(child: _buildGrid(s, media.padding.bottom)),
+              ],
             ),
           ),
           if (skinCards.isNotEmpty)
             Positioned(
-              bottom: 40,
-              right: 40,
-              child: GestureDetector(
-                onTap: (_batchMode || _animatingCard != null)
-                    ? null
-                    : _openAllCards,
-                child: AnimatedOpacity(
-                  opacity: (_batchMode || _animatingCard != null) ? 0.4 : 1.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 11,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          const Color(0xFF1A3A6A).withValues(alpha: 0.95),
-                          const Color(0xFF0D2040).withValues(alpha: 0.98),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: const Color(0xFF39D2FF).withValues(alpha: 0.6),
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(
-                            0xFF39D2FF,
-                          ).withValues(alpha: 0.25),
-                          blurRadius: 16,
-                          spreadRadius: 1,
-                        ),
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.4),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.card_giftcard_rounded,
-                          color: Color(0xFF39D2FF),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Tümünü Aç',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                            shadows: [
-                              Shadow(color: Color(0xFF39D2FF), blurRadius: 6),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              right: 45 * s,
+              bottom: 40 * s + media.padding.bottom,
+              child: _buildOpenAllButton(s),
             ),
           if (_animatingCard != null)
             Positioned.fill(
@@ -388,5 +249,306 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
         ],
       ),
     );
+  }
+
+  /// Başlık: amblem, geri butonu, "Skin Koleksiyonu" yazısı ve alt çizgi.
+  Widget _buildHeader(double s) {
+    return SizedBox(
+      height: 185 * s,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            top: 18 * s,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Image.asset(
+                '$_assetDir/header_emblem.png',
+                width: 70 * s,
+                height: 56 * s,
+              ),
+            ),
+          ),
+          Positioned(
+            top: 78 * s,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Image.asset(
+                '$_assetDir/title.png',
+                width: 380 * s,
+                height: 45 * s,
+                filterQuality: FilterQuality.medium,
+              ),
+            ),
+          ),
+          Positioned(
+            top: 140 * s,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Image.asset(
+                '$_assetDir/header_line.png',
+                width: 635 * s,
+                height: 29 * s,
+              ),
+            ),
+          ),
+          Positioned(
+            top: 62 * s,
+            left: 24 * s,
+            child: _PressableImage(
+              asset: '$_assetDir/btn_back.png',
+              width: 114 * s,
+              height: 77 * s,
+              // Küçük ekranlarda parmakla basılabilsin diye dokunma alanı geniş.
+              hitPadding: 12 * s,
+              onTap: () => Navigator.pop(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 5 sütunlu kart ızgarası. Boş hücreler ekranın sonuna kadar
+  /// ince neon çizgilerle gösterilir.
+  Widget _buildGrid(double s, double bottomInset) {
+    final sidePad = 45 * s;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gridWidth = constraints.maxWidth - sidePad * 2;
+        final cellW = gridWidth / _columns;
+        final cellH = cellW * 1.235;
+        final cardW = cellW * 0.78;
+        final cardH = cardW / SkinCardWidget.aspectRatio;
+
+        // Kartlar "Tümünü Aç" butonunun altında kalmasın diye boşluk.
+        final bottomSpace = skinCards.isEmpty
+            ? 0.0
+            : (103 + 40 + 24) * s + bottomInset;
+        final filledRows = (skinCards.length / _columns).ceil();
+        final viewportRows = ((constraints.maxHeight - 10 * s) / cellH).ceil();
+        final rows = filledRows > viewportRows ? filledRows : viewportRows;
+
+        return Stack(
+          children: [
+            SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                sidePad,
+                10 * s,
+                sidePad,
+                bottomSpace,
+              ),
+              child: SizedBox(
+                width: gridWidth,
+                height: rows * cellH,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _CollectionGridPainter(
+                            columns: _columns,
+                            rows: rows,
+                            filledCount: skinCards.length,
+                            cellWidth: cellW,
+                            cellHeight: cellH,
+                            strokeWidth: (2.2 * s).clamp(1.0, 2.0),
+                          ),
+                        ),
+                      ),
+                    ),
+                    for (var i = 0; i < skinCards.length; i++)
+                      Positioned(
+                        left: (i % _columns) * cellW + (cellW - cardW) / 2,
+                        top: (i ~/ _columns) * cellH + (cellH - cardH) / 2,
+                        width: cardW,
+                        height: cardH,
+                        child: SkinCardWidget(
+                          key: ValueKey(skinCards[i].id),
+                          skinCard: skinCards[i],
+                          podSkin: _podSkinForCard(skinCards[i]),
+                          onOpen: _busy ? null : () => _openCard(skinCards[i]),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (skinCards.isEmpty)
+              Align(
+                alignment: const Alignment(0, -0.35),
+                child: Text(
+                  'Henüz kart yok.',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.55),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildOpenAllButton(double s) {
+    return AnimatedOpacity(
+      opacity: _busy ? 0.45 : 1.0,
+      duration: const Duration(milliseconds: 200),
+      child: _PressableImage(
+        asset: '$_assetDir/btn_open_all.png',
+        width: 413 * s,
+        height: 103 * s,
+        semanticLabel: 'Tümünü Aç',
+        onTap: _busy ? null : _openAllCards,
+      ),
+    );
+  }
+}
+
+/// Basınca hafifçe küçülen PNG buton.
+class _PressableImage extends StatefulWidget {
+  final String asset;
+  final double width;
+  final double height;
+  final double hitPadding;
+  final String? semanticLabel;
+  final VoidCallback? onTap;
+
+  const _PressableImage({
+    required this.asset,
+    required this.width,
+    required this.height,
+    this.hitPadding = 0,
+    this.semanticLabel,
+    this.onTap,
+  });
+
+  @override
+  State<_PressableImage> createState() => _PressableImageState();
+}
+
+class _PressableImageState extends State<_PressableImage> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null;
+    return Semantics(
+      button: true,
+      label: widget.semanticLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onTapDown: enabled ? (_) => _setPressed(true) : null,
+        onTapUp: enabled ? (_) => _setPressed(false) : null,
+        onTapCancel: enabled ? () => _setPressed(false) : null,
+        child: Padding(
+          padding: EdgeInsets.all(widget.hitPadding),
+          child: AnimatedScale(
+            scale: _pressed ? 0.94 : 1.0,
+            duration: const Duration(milliseconds: 110),
+            curve: Curves.easeOut,
+            child: Image.asset(
+              widget.asset,
+              width: widget.width,
+              height: widget.height,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Referanstaki gibi ızgara çizgileri: her satırın altında yatay çizgi,
+/// dikey çizgiler yalnızca iki boş hücrenin arasında.
+class _CollectionGridPainter extends CustomPainter {
+  final int columns;
+  final int rows;
+  final int filledCount;
+  final double cellWidth;
+  final double cellHeight;
+  final double strokeWidth;
+
+  const _CollectionGridPainter({
+    required this.columns,
+    required this.rows,
+    required this.filledCount,
+    required this.cellWidth,
+    required this.cellHeight,
+    required this.strokeWidth,
+  });
+
+  static const Color _lineColor = Color(0xFF3D8DC8);
+
+  bool _isEmpty(int row, int col) => row * columns + col >= filledCount;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final vPaint = Paint()
+      ..color = _lineColor.withValues(alpha: 0.42)
+      ..strokeWidth = strokeWidth;
+
+    for (var r = 0; r < rows; r++) {
+      final top = r * cellHeight;
+      final bottom = top + cellHeight;
+
+      for (var c = 1; c < columns; c++) {
+        if (_isEmpty(r, c - 1) && _isEmpty(r, c)) {
+          final x = c * cellWidth;
+          canvas.drawLine(Offset(x, top), Offset(x, bottom), vPaint);
+        }
+      }
+
+      // Yatay çizgi: kenarlara doğru sönümlenir.
+      final y = bottom;
+      final hPaint = Paint()
+        ..strokeWidth = strokeWidth
+        ..shader =
+            LinearGradient(
+              colors: [
+                _lineColor.withValues(alpha: 0.0),
+                _lineColor.withValues(alpha: 0.45),
+                _lineColor.withValues(alpha: 0.45),
+                _lineColor.withValues(alpha: 0.0),
+              ],
+              stops: const [0.0, 0.08, 0.92, 1.0],
+            ).createShader(
+              Rect.fromLTWH(
+                -cellWidth * 0.1,
+                y - 1,
+                size.width + cellWidth * 0.2,
+                2,
+              ),
+            );
+      canvas.drawLine(
+        Offset(-cellWidth * 0.1, y),
+        Offset(size.width + cellWidth * 0.1, y),
+        hPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CollectionGridPainter old) {
+    return old.columns != columns ||
+        old.rows != rows ||
+        old.filledCount != filledCount ||
+        old.cellWidth != cellWidth ||
+        old.cellHeight != cellHeight ||
+        old.strokeWidth != strokeWidth;
   }
 }

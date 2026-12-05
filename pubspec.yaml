@@ -89,6 +89,7 @@ flutter:
     - assets/images/hangar/
     - assets/images/level-bg/
     - assets/images/skin/cards/
+    - assets/images/skin-collection/
     - assets/images/skin/pods/
     - assets/images/skin/pods/elementary/
     - assets/images/skin/pods/legendary/

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../models/skin_models.dart';
 
-class SkinCardWidget extends StatelessWidget {
+/// Koleksiyon ızgarasındaki kapalı skin kartı.
+/// Görsel, nadirliğe göre neon çerçeveli hazır kart PNG'sidir
+/// (assets/images/skin-collection/card_*.png).
+class SkinCardWidget extends StatefulWidget {
   final SkinCard skinCard;
   final PodSkin podSkin;
   final VoidCallback? onOpen;
@@ -13,62 +16,54 @@ class SkinCardWidget extends StatelessWidget {
     this.onOpen,
   });
 
+  /// Kart PNG'lerinin oranı (132x168).
+  static const double aspectRatio = 132 / 168;
+
+  static String assetForType(String cardType) {
+    switch (cardType) {
+      case 'elementary':
+        return 'assets/images/skin-collection/card_gold.png';
+      case 'legendary':
+        return 'assets/images/skin-collection/card_blue.png';
+      case 'supernova':
+        return 'assets/images/skin-collection/card_green.png';
+      case 'normal':
+      default:
+        return 'assets/images/skin-collection/card_gray.png';
+    }
+  }
+
+  @override
+  State<SkinCardWidget> createState() => _SkinCardWidgetState();
+}
+
+class _SkinCardWidgetState extends State<SkinCardWidget> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
   @override
   Widget build(BuildContext context) {
-    String cardAsset;
-    switch (skinCard.cardType) {
-      case 'elementary':
-        cardAsset = 'assets/images/skin/cards/card-yellow.png';
-        break;
-      case 'legendary':
-        cardAsset = 'assets/images/skin/cards/card-blue.png';
-        break;
-      case 'supernova':
-        cardAsset = 'assets/images/skin/cards/card-green.png';
-        break;
-      case 'normal':
-        cardAsset = 'assets/images/skin/cards/card-gray.png';
-        break;
-      default:
-        cardAsset = 'assets/images/skin/cards/card-gray.png';
-    }
-    final Color glowColor;
-    switch (skinCard.cardType) {
-      case 'elementary':
-        glowColor = const Color(0xFFFFD700); // altın sarısı
-        break;
-      case 'legendary':
-        glowColor = const Color(0xFF4FC3F7); // parlak mavi
-        break;
-      case 'supernova':
-        glowColor = const Color(0xFF66FF99); // parlak yeşil
-        break;
-      default:
-        glowColor = const Color(0xFFB0BEC5); // gümüş/gri
-    }
-
+    final enabled = !widget.skinCard.isOpened && widget.onOpen != null;
     return GestureDetector(
-      onTap: skinCard.isOpened ? null : onOpen,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: [
-            BoxShadow(
-              color: glowColor.withValues(alpha: 0.35),
-              blurRadius: 5,
-              spreadRadius: 1,
-            ),
-            BoxShadow(
-              color: glowColor.withValues(alpha: 0.15),
-              blurRadius: 12,
-              spreadRadius: 4,
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Image.asset(cardAsset, fit: BoxFit.contain),
+      onTap: enabled ? widget.onOpen : null,
+      onTapDown: enabled ? (_) => _setPressed(true) : null,
+      onTapUp: enabled ? (_) => _setPressed(false) : null,
+      onTapCancel: enabled ? () => _setPressed(false) : null,
+      child: AnimatedScale(
+        scale: _pressed ? 0.93 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOut,
+        child: AspectRatio(
+          aspectRatio: SkinCardWidget.aspectRatio,
+          child: Image.asset(
+            SkinCardWidget.assetForType(widget.skinCard.cardType),
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+          ),
         ),
       ),
     );
