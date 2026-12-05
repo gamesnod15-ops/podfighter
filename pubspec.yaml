@@ -90,6 +90,7 @@ flutter:
     - assets/images/level-bg/
     - assets/images/skin/cards/
     - assets/images/skin-collection/
+    - assets/images/pod-fleet/
     - assets/images/skin/pods/
     - assets/images/skin/pods/elementary/
     - assets/images/skin/pods/legendary/
@@ -103,6 +104,7 @@ flutter:
     - assets/images/daily-chain/
     - assets/images/chests/
     - assets/images/quests/
+    - assets/images/ad-chain/
     - assets/images/coin-shop/
     - assets/images/enemies-ace/
     - assets/images/pickups/

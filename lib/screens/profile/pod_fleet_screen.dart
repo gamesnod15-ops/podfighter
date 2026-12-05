@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:pod_fighter/models/game_models.dart';
 import 'package:pod_fighter/models/skin_models.dart';
@@ -21,39 +19,39 @@ class _PodFleetScreenState extends State<PodFleetScreen>
       skin: podSkinById(defaultPodSkinId),
       subtitle: 'Standart Destek Kabi',
       description:
-          'Her pilota verilmis temel savas kabigi. Dengeli ve guvenilir.',
+          'Her pilota verilmiş temel savaş kabığı. Dengeli ve güvenilir.',
       stats: {'Atis': 60, 'Hiz': 60, 'Zirh': 60, 'Kontrol': 60},
-      performance: 'Standart performans. Tum kosullarda istikrarli calisir.',
+      performance: 'Standart performans. Tüm koşullarda istikrarlı çalışır.',
       price: 0,
     ),
     _FleetPod(
       skin: podSkinById('skinpod-warmachine'),
       subtitle: 'Supernova Assault Frame',
       description:
-          'Agir govdeli, yuksek dayanimli ve saldiri odakli bir avci pod.',
+          'Ağır gövdeli, yüksek dayanımlı ve saldırı odaklı bir avcı pod.',
       stats: {'Atis': 92, 'Hiz': 74, 'Zirh': 88, 'Kontrol': 69},
       performance:
-          'Yakin ve orta mesafede agresif oyun icin uygun. Hasar hissi daha kuvvetli.',
+          'Yakın ve orta mesafede agresif oyun için uygun. Hasar hissi daha kuvvetli.',
       price: 20000,
     ),
     _FleetPod(
       skin: podSkinById('skinpod-retro'),
       subtitle: 'Supernova Hunter Core',
       description:
-          'Dengeli avci profili. Manevra ve hasar arasinda temiz bir denge kurar.',
+          'Dengeli avcı profili. Manevra ve hasar arasında temiz bir denge kurar.',
       stats: {'Atis': 80, 'Hiz': 86, 'Zirh': 70, 'Kontrol': 84},
       performance:
-          'Uzun kosularda stabil ilerler, hataya daha cok alan birakir.',
+          'Uzun koşularda stabil ilerler, hataya daha çok alan bırakır.',
       price: 30000,
     ),
     _FleetPod(
       skin: podSkinById('skinpod-p3roll'),
       subtitle: 'Supernova Interceptor',
       description:
-          'Daha hafif ve daha seri bir pod. Kacis ve hizli ataklar icin tasarlandi.',
+          'Daha hafif ve daha seri bir pod. Kaçış ve hızlı ataklar için tasarlandı.',
       stats: {'Atis': 76, 'Hiz': 95, 'Zirh': 61, 'Kontrol': 91},
       performance:
-          'Yuksek ritimli oyunlarda reaksiyon kabiliyetini one cikarir.',
+          'Yüksek ritimli oyunlarda reaksiyon kabiliyetini öne çıkarır.',
       price: 50000,
     ),
   ];
@@ -144,7 +142,7 @@ class _PodFleetScreenState extends State<PodFleetScreen>
     setState(() => _activeSkinId = pod.skin.id);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${pod.skin.name} artik aktif pod.'),
+        content: Text('${pod.skin.name} artık aktif pod.'),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -155,7 +153,7 @@ class _PodFleetScreenState extends State<PodFleetScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${pod.skin.name} icin ${pod.price} altin gerekiyor. ${(pod.price - _coins).toStringAsFixed(0)} altin eksik.',
+            '${pod.skin.name} için ${pod.price} altın gerekiyor. ${(pod.price - _coins).toStringAsFixed(0)} altın eksik.',
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -173,7 +171,7 @@ class _PodFleetScreenState extends State<PodFleetScreen>
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${pod.skin.name} basariyla kilidi acildi!'),
+        content: Text('${pod.skin.name} başarıyla kilidi açıldı!'),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -191,7 +189,7 @@ class _PodFleetScreenState extends State<PodFleetScreen>
     if (_coins < cost) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Bu yukseltme icin yeterli jeton yok.'),
+          content: Text('Bu yükseltme için yeterli jeton yok.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -270,35 +268,50 @@ class _PodFleetScreenState extends State<PodFleetScreen>
     );
   }
 
+  /// Width of the reference design the pod-fleet assets were drawn for.
+  static const double _designWidth = 941;
+
+  String _podImageFor(_FleetPod pod) => pod.skin.id == defaultPodSkinId
+      ? '${_PodFleetAssets.dir}/pod.png'
+      : pod.skin.assetPath;
+
+  void _toggleDetails() => setState(() => _detailsVisible = !_detailsVisible);
+
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final s = media.size.width / _designWidth;
     final selectedPod = _fleetPods[_currentIndex];
     final selectedUpgrades =
         _upgradeStates[selectedPod.skin.id] ?? const _PodUpgradeState();
+    final sheetOpen =
+        _detailsVisible && _unlockedPods.contains(selectedPod.skin.id);
 
     return Scaffold(
+      backgroundColor: const Color(0xFF020814),
       body: Stack(
         children: [
           Positioned.fill(
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: Image.asset(
-                'assets/images/menu-design/menu-bg-stars-2.jpg',
-                fit: BoxFit.cover,
-              ),
+            child: Image.asset(
+              '${_PodFleetAssets.dir}/arkaplan.png',
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.medium,
             ),
           ),
           Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    const Color(0xFF071120).withValues(alpha: 0.78),
-                    const Color(0xFF08182F).withValues(alpha: 0.90),
-                    const Color(0xFF03070F),
-                  ],
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.55, 1.0],
+                    colors: [
+                      Colors.transparent,
+                      const Color(0xFF020A18).withValues(alpha: 0.25),
+                      const Color(0xFF01060F).withValues(alpha: 0.85),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -307,20 +320,30 @@ class _PodFleetScreenState extends State<PodFleetScreen>
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                  padding: EdgeInsets.fromLTRB(36 * s, 20 * s, 46 * s, 0),
                   child: Row(
                     children: [
-                      _HeaderBackButton(
+                      _PressableImage(
+                        asset: '${_PodFleetAssets.dir}/geri.png',
+                        width: 183 * s,
                         onTap: () => Navigator.of(context).pop(),
                       ),
                       const Spacer(),
-                      const Text(
+                      Text(
                         'Pod Filosu',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 24,
+                          fontSize: 56 * s,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.2,
+                          shadows: [
+                            Shadow(
+                              color: const Color(
+                                0xFF39D2FF,
+                              ).withValues(alpha: 0.35),
+                              blurRadius: 18 * s,
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -330,27 +353,8 @@ class _PodFleetScreenState extends State<PodFleetScreen>
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: RadialGradient(
-                                center: const Alignment(0, -0.18),
-                                radius: 0.7,
-                                colors: [
-                                  const Color(
-                                    0xFF39D2FF,
-                                  ).withValues(alpha: 0.22),
-                                  Colors.transparent,
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
                       PageView.builder(
                         controller: _pageController,
-                        reverse: false,
                         itemCount: _fleetPods.length,
                         onPageChanged: (index) {
                           setState(() {
@@ -358,283 +362,39 @@ class _PodFleetScreenState extends State<PodFleetScreen>
                             _detailsVisible = false;
                           });
                         },
-                        itemBuilder: (context, index) {
-                          final pod = _fleetPods[index];
-                          final isSelected = index == _currentIndex;
-
-                          return AnimatedScale(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            scale: isSelected ? 1.0 : 0.86,
-                            child: GestureDetector(
-                              onTap: () => setState(
-                                () => _detailsVisible = !_detailsVisible,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  24,
-                                  4,
-                                  24,
-                                  44,
-                                ),
-                                child: Column(
-                                  children: [
-                                    Expanded(
-                                      flex: _detailsVisible ? 8 : 5,
-                                      child: Center(
-                                        child: Stack(
-                                          alignment: Alignment.center,
-                                          children: [
-                                            // Pulse glow effect (only for selected pod)
-                                            if (isSelected)
-                                              AnimatedBuilder(
-                                                animation: _pulseController,
-                                                builder: (context, child) {
-                                                  return Container(
-                                                    width:
-                                                        290 +
-                                                        (30 *
-                                                            _pulseController
-                                                                .value),
-                                                    height:
-                                                        290 +
-                                                        (30 *
-                                                            _pulseController
-                                                                .value),
-                                                    decoration: BoxDecoration(
-                                                      shape: BoxShape.circle,
-                                                      boxShadow: [
-                                                        BoxShadow(
-                                                          color:
-                                                              const Color(
-                                                                0xFF39D2FF,
-                                                              ).withValues(
-                                                                alpha:
-                                                                    (0.4 *
-                                                                    (1 -
-                                                                        _pulseController
-                                                                            .value)),
-                                                              ),
-                                                          blurRadius: 72,
-                                                          spreadRadius: 4,
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  );
-                                                },
-                                              ),
-                                            // Main glow container
-                                            Container(
-                                              width: 290,
-                                              height: 290,
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color:
-                                                        const Color(
-                                                          0xFF39D2FF,
-                                                        ).withValues(
-                                                          alpha: isSelected
-                                                              ? 0.28
-                                                              : 0.12,
-                                                        ),
-                                                    blurRadius: 72,
-                                                    spreadRadius: 4,
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            Hero(
-                                              tag: pod.skin.id,
-                                              child: Image.asset(
-                                                pod.skin.assetPath,
-                                                fit: BoxFit.contain,
-                                                height: isSelected
-                                                    ? (_detailsVisible
-                                                          ? 430
-                                                          : 410)
-                                                    : 340,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    if (!_detailsVisible) ...[
-                                      Text(
-                                        pod.skin.name,
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        pod.subtitle,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: Colors.cyanAccent.withValues(
-                                            alpha: 0.86,
-                                          ),
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 16),
-                                      // Show price button if pod is locked
-                                      if (!_unlockedPods.contains(pod.skin.id))
-                                        GestureDetector(
-                                          onTap: () => _unlockPod(pod),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 18,
-                                              vertical: 10,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              gradient: const LinearGradient(
-                                                begin: Alignment.topLeft,
-                                                end: Alignment.bottomRight,
-                                                colors: [
-                                                  Color(0xFF2A1A00),
-                                                  Color(0xFF3D2400),
-                                                ],
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(50),
-                                              border: Border.all(
-                                                color: const Color(
-                                                  0xFFFFD700,
-                                                ).withValues(alpha: 0.6),
-                                                width: 1.5,
-                                              ),
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: const Color(
-                                                    0xFFFFD700,
-                                                  ).withValues(alpha: 0.3),
-                                                  blurRadius: 14,
-                                                  spreadRadius: 0,
-                                                ),
-                                                BoxShadow(
-                                                  color: Colors.black
-                                                      .withValues(alpha: 0.4),
-                                                  blurRadius: 8,
-                                                  offset: const Offset(0, 3),
-                                                ),
-                                              ],
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Icon(
-                                                  Icons.monetization_on_rounded,
-                                                  color: Color(0xFFFFD700),
-                                                  size: 20,
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Text(
-                                                  _formatPrice(pod.price),
-                                                  style: const TextStyle(
-                                                    color: Color(0xFFFFD700),
-                                                    fontSize: 16,
-                                                    fontWeight: FontWeight.w800,
-                                                    letterSpacing: 0.5,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        )
-                                      else ...[
-                                        // Enhanced interactive hint with animation for unlocked pods
-                                        Column(
-                                          children: [
-                                            AnimatedBuilder(
-                                              animation: _pulseController,
-                                              builder: (context, child) {
-                                                final fadeIn =
-                                                    ((_pulseController.value -
-                                                                    0.5)
-                                                                .abs() *
-                                                            2)
-                                                        .clamp(0.0, 1.0);
-                                                return Column(
-                                                  children: [
-                                                    Transform.translate(
-                                                      offset: Offset(
-                                                        0,
-                                                        2 -
-                                                            (_pulseController
-                                                                    .value *
-                                                                4),
-                                                      ),
-                                                      child: Icon(
-                                                        Icons
-                                                            .keyboard_arrow_down_rounded,
-                                                        color: Colors.cyanAccent
-                                                            .withValues(
-                                                              alpha:
-                                                                  fadeIn * 0.8,
-                                                            ),
-                                                        size: 24,
-                                                      ),
-                                                    ),
-                                                    const SizedBox(height: 4),
-                                                  ],
-                                                );
-                                              },
-                                            ),
-                                            Text(
-                                              'Detaylari gormek icin dokun',
-                                              style: TextStyle(
-                                                color: Colors.cyanAccent
-                                                    .withValues(alpha: 0.78),
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
-                                                letterSpacing: 0.3,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
+                        itemBuilder: (context, index) => _buildPodPage(
+                          _fleetPods[index],
+                          index == _currentIndex,
+                          s,
+                        ),
                       ),
                       if (_currentIndex > 0)
                         Positioned(
-                          left: 6,
-                          child: _FleetArrowButton(
-                            icon: Icons.chevron_left_rounded,
+                          left: 6 * s,
+                          child: _PressableImage(
+                            asset: '${_PodFleetAssets.dir}/sol.png',
+                            width: 125 * s,
                             onTap: _goLeft,
                           ),
                         ),
                       if (_currentIndex < _fleetPods.length - 1)
                         Positioned(
-                          right: 6,
-                          child: _FleetArrowButton(
-                            icon: Icons.chevron_right_rounded,
+                          right: 6 * s,
+                          child: _PressableImage(
+                            asset: '${_PodFleetAssets.dir}/sag.png',
+                            width: 125 * s,
                             onTap: _goRight,
                           ),
                         ),
                     ],
                   ),
                 ),
+                // Bottom sheet: slides up from the bottom when the pod is
+                // tapped, slides back down on tap / swipe down.
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 260),
                   curve: Curves.easeOutCubic,
-                  height:
-                      (_detailsVisible &&
-                          _unlockedPods.contains(selectedPod.skin.id))
-                      ? MediaQuery.of(context).size.height * 0.36
-                      : 0,
+                  height: sheetOpen ? media.size.height * 0.5 : 0,
                   child: ClipRect(
                     child: AnimatedSlide(
                       duration: const Duration(milliseconds: 260),
@@ -647,280 +407,10 @@ class _PodFleetScreenState extends State<PodFleetScreen>
                         opacity: _detailsVisible ? 1 : 0,
                         child: IgnorePointer(
                           ignoring: !_detailsVisible,
-                          child: Container(
-                            margin: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-                            padding: const EdgeInsets.all(18),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(28),
-                              color: const Color(
-                                0xFF07111F,
-                              ).withValues(alpha: 0.96),
-                              border: Border.all(
-                                color: Colors.cyanAccent.withValues(
-                                  alpha: 0.22,
-                                ),
-                              ),
-                            ),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxHeight:
-                                    MediaQuery.of(context).size.height * 0.52,
-                              ),
-                              child: SingleChildScrollView(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    // Close hint indicator
-                                    Center(
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(
-                                          bottom: 12,
-                                        ),
-                                        child: Icon(
-                                          Icons.keyboard_arrow_up_rounded,
-                                          color: Colors.cyanAccent.withValues(
-                                            alpha: 0.5,
-                                          ),
-                                          size: 20,
-                                        ),
-                                      ),
-                                    ),
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                selectedPod.skin.name,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 20,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 6),
-                                              Text(
-                                                selectedPod.description,
-                                                style: TextStyle(
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.78),
-                                                  height: 1.4,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.end,
-                                          children: [
-                                            _CoinPill(amount: _coins),
-                                            const SizedBox(height: 8),
-                                            if (_activeSkinId ==
-                                                selectedPod.skin.id)
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 6,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(
-                                                    0xFF1DB954,
-                                                  ).withValues(alpha: 0.18),
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                        999,
-                                                      ),
-                                                ),
-                                                child: const Text(
-                                                  'Aktif Pod',
-                                                  style: TextStyle(
-                                                    color: Color(0xFF7CFFAB),
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Wrap(
-                                      spacing: 10,
-                                      runSpacing: 10,
-                                      children: [
-                                        for (final entry in _upgradeMetrics(
-                                          selectedUpgrades,
-                                        ).entries)
-                                          _FleetStatPill(
-                                            label: entry.key,
-                                            value: entry.value.$1,
-                                            maxValue: entry.value.$2,
-                                          ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 14),
-                                    Text(
-                                      selectedPod.performance,
-                                      style: const TextStyle(
-                                        color: Color(0xFF8DEBFF),
-                                        height: 1.45,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 20),
-                                    const Text(
-                                      'Pod Yukseltmeleri',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    LayoutBuilder(
-                                      builder: (context, constraints) {
-                                        final wide = constraints.maxWidth > 520;
-                                        final itemWidth = wide
-                                            ? (constraints.maxWidth - 12) / 2
-                                            : constraints.maxWidth;
-                                        return Wrap(
-                                          spacing: 12,
-                                          runSpacing: 12,
-                                          children: [
-                                            SizedBox(
-                                              width: itemWidth,
-                                              child: _UpgradeCard(
-                                                icon: Icons.route_rounded,
-                                                title: 'Mesafe',
-                                                subtitle: _speedSummary(
-                                                  selectedUpgrades.speedLevel,
-                                                ),
-                                                level:
-                                                    selectedUpgrades.speedLevel,
-                                                cost: _upgradeCost(
-                                                  'speed',
-                                                  selectedUpgrades.speedLevel,
-                                                ),
-                                                maxLevel: _maxLevelFor('speed'),
-                                                onTap: () =>
-                                                    _upgradeSelectedPod(
-                                                      'speed',
-                                                    ),
-                                              ),
-                                            ),
-                                            SizedBox(
-                                              width: itemWidth,
-                                              child: _UpgradeCard(
-                                                icon: Icons.auto_awesome,
-                                                title: 'Altin',
-                                                subtitle: _goldSummary(
-                                                  selectedUpgrades.goldLevel,
-                                                ),
-                                                level:
-                                                    selectedUpgrades.goldLevel,
-                                                cost: _upgradeCost(
-                                                  'gold',
-                                                  selectedUpgrades.goldLevel,
-                                                ),
-                                                maxLevel: _maxLevelFor('gold'),
-                                                onTap: () =>
-                                                    _upgradeSelectedPod('gold'),
-                                              ),
-                                            ),
-                                            SizedBox(
-                                              width: itemWidth,
-                                              child: _UpgradeCard(
-                                                icon: Icons.gps_fixed_rounded,
-                                                title: 'Silah',
-                                                subtitle: _weaponSummary(
-                                                  selectedUpgrades.weaponLevel,
-                                                ),
-                                                level: selectedUpgrades
-                                                    .weaponLevel,
-                                                cost: _upgradeCost(
-                                                  'weapon',
-                                                  selectedUpgrades.weaponLevel,
-                                                ),
-                                                maxLevel: _maxLevelFor(
-                                                  'weapon',
-                                                ),
-                                                onTap: () =>
-                                                    _upgradeSelectedPod(
-                                                      'weapon',
-                                                    ),
-                                              ),
-                                            ),
-                                            SizedBox(
-                                              width: itemWidth,
-                                              child: _UpgradeCard(
-                                                icon:
-                                                    Icons.rocket_launch_rounded,
-                                                title: 'Roket',
-                                                subtitle: _rocketSummary(
-                                                  selectedUpgrades.rocketLevel,
-                                                ),
-                                                level: selectedUpgrades
-                                                    .rocketLevel,
-                                                cost: _upgradeCost(
-                                                  'rocket',
-                                                  selectedUpgrades.rocketLevel,
-                                                ),
-                                                maxLevel: _maxLevelFor(
-                                                  'rocket',
-                                                ),
-                                                onTap: () =>
-                                                    _upgradeSelectedPod(
-                                                      'rocket',
-                                                    ),
-                                              ),
-                                            ),
-                                          ],
-                                        );
-                                      },
-                                    ),
-                                    const SizedBox(height: 18),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      child: FilledButton(
-                                        onPressed: () =>
-                                            _setActivePod(selectedPod),
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor: const Color(
-                                            0xFF39D2FF,
-                                          ),
-                                          foregroundColor: const Color(
-                                            0xFF03101D,
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 15,
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              18,
-                                            ),
-                                          ),
-                                        ),
-                                        child: Text(
-                                          _activeSkinId == selectedPod.skin.id
-                                              ? 'Secili Pod Hazir'
-                                              : 'Bu Podu Aktif Yap',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                          child: _buildDetailsSheet(
+                            selectedPod,
+                            selectedUpgrades,
+                            s,
                           ),
                         ),
                       ),
@@ -935,25 +425,346 @@ class _PodFleetScreenState extends State<PodFleetScreen>
     );
   }
 
+  Widget _buildPodPage(_FleetPod pod, bool isSelected, double s) {
+    final unlocked = _unlockedPods.contains(pod.skin.id);
+    return AnimatedScale(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      scale: isSelected ? 1.0 : 0.86,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _toggleDetails,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(110 * s, 12 * s, 110 * s, 18 * s),
+          child: Column(
+            children: [
+              Expanded(child: _buildPodStage(pod, isSelected, s)),
+              if (!_detailsVisible) ...[
+                SizedBox(height: 18 * s),
+                Text(
+                  pod.skin.name,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 58 * s,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(height: 6 * s),
+                Text(
+                  pod.subtitle,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: const Color(0xFF7FE6FF),
+                    fontSize: 30 * s,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                SizedBox(height: 28 * s),
+                if (!unlocked)
+                  _PriceButton(
+                    label: _formatPrice(pod.price),
+                    s: s,
+                    onTap: () => _unlockPod(pod),
+                  )
+                else
+                  _TapHint(controller: _pulseController, s: s),
+                SizedBox(height: 30 * s),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPodStage(_FleetPod pod, bool isSelected, double s) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final platformWidth = (box.maxWidth * 0.95).clamp(0.0, 620 * s);
+        final platformHeight = platformWidth * 80 / 370;
+        final glowSize = (box.maxHeight * 0.62).clamp(0.0, box.maxWidth);
+        return Stack(
+          alignment: Alignment.bottomCenter,
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              bottom: platformHeight * 0.18,
+              child: Image.asset(
+                '${_PodFleetAssets.dir}/isik_cizgisi.png',
+                width: platformWidth * 1.35,
+                fit: BoxFit.fill,
+              ),
+            ),
+            Positioned(
+              bottom: 0,
+              child: Image.asset(
+                '${_PodFleetAssets.dir}/platform.png',
+                width: platformWidth,
+                height: platformHeight,
+                fit: BoxFit.fill,
+              ),
+            ),
+            if (isSelected)
+              Positioned(
+                bottom: platformHeight * 0.5 + box.maxHeight * 0.06,
+                child: AnimatedBuilder(
+                  animation: _pulseController,
+                  builder: (context, _) {
+                    final t = _pulseController.value;
+                    final size = glowSize * (0.9 + 0.1 * t);
+                    return Container(
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            const Color(
+                              0xFF2EA8FF,
+                            ).withValues(alpha: 0.30 + 0.10 * (1 - t)),
+                            const Color(0xFF2EA8FF).withValues(alpha: 0.10),
+                            const Color(0x002EA8FF),
+                          ],
+                          stops: const [0.0, 0.55, 1.0],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              bottom: platformHeight * 0.42,
+              child: Hero(
+                tag: pod.skin.id,
+                child: Image.asset(
+                  _podImageFor(pod),
+                  fit: BoxFit.contain,
+                  alignment: Alignment.bottomCenter,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildDetailsSheet(
+    _FleetPod pod,
+    _PodUpgradeState upgrades,
+    double s,
+  ) {
+    final isActive = _activeSkinId == pod.skin.id;
+    final metrics = _upgradeMetrics(upgrades);
+    final bodyStyle = TextStyle(
+      color: Colors.white.withValues(alpha: 0.86),
+      fontSize: 32 * s,
+      height: 1.4,
+    );
+
+    return _NineSlice(
+      asset: '${_PodFleetAssets.dir}/bos_ana_panel.png',
+      imageSize: const Size(864, 660),
+      centerSlice: const Rect.fromLTRB(72, 72, 792, 588),
+      s: s,
+      margin: EdgeInsets.fromLTRB(33 * s, 0, 33 * s, 18 * s),
+      child: Column(
+        children: [
+          // Grab handle: swipe down (or tap) to close the sheet.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _toggleDetails,
+            onVerticalDragEnd: (details) {
+              if ((details.primaryVelocity ?? 0) > 150) {
+                setState(() => _detailsVisible = false);
+              }
+            },
+            child: SizedBox(
+              height: 34 * s,
+              width: double.infinity,
+              child: Center(
+                child: Container(
+                  width: 90 * s,
+                  height: 7 * s,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF7FE6FF).withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(28 * s, 4 * s, 28 * s, 40 * s),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20 * s),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(child: Text(pod.description, style: bodyStyle)),
+                        SizedBox(width: 20 * s),
+                        _ActiveBadge(
+                          active: isActive,
+                          s: s,
+                          onTap: isActive ? null : () => _setActivePod(pod),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 26 * s),
+                  LayoutBuilder(
+                    builder: (context, box) {
+                      final gap = 18 * s;
+                      final cardWidth = (box.maxWidth - gap * 2) / 3;
+                      return Wrap(
+                        spacing: gap,
+                        runSpacing: gap,
+                        children: [
+                          for (final m in metrics)
+                            SizedBox(
+                              width: cardWidth,
+                              child: _FleetStatCard(
+                                icon: m.icon,
+                                label: m.label,
+                                value: m.value,
+                                maxValue: m.maxValue,
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                  SizedBox(height: 34 * s),
+                  Container(
+                    height: 1.2,
+                    margin: EdgeInsets.symmetric(horizontal: 20 * s),
+                    color: const Color(0xFF39D2FF).withValues(alpha: 0.22),
+                  ),
+                  SizedBox(height: 26 * s),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20 * s),
+                    child: Text(pod.performance, style: bodyStyle),
+                  ),
+                  SizedBox(height: 40 * s),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20 * s),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Pod Yükseltmeleri',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 36 * s,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        _CoinPill(amount: _coins, s: s),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 20 * s),
+                  for (final m in metrics) ...[
+                    _UpgradeCard(
+                      icon: m.icon,
+                      title: m.label,
+                      subtitle: m.summary,
+                      level: m.value,
+                      cost: _upgradeCost(m.type, m.value),
+                      maxLevel: _maxLevelFor(m.type),
+                      s: s,
+                      onTap: () => _upgradeSelectedPod(m.type),
+                    ),
+                    SizedBox(height: 18 * s),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   String _speedSummary(int level) =>
       'Hedef mesafe ${DistanceGoalSystem.getGoalForLevel(level).toStringAsFixed(0)} km';
   String _goldSummary(int level) =>
-      'Kazanc ${(1.0 + (level * 0.1)).toStringAsFixed(1)}x ile carpilir';
+      'Kazanç ${(1.0 + (level * 0.1)).toStringAsFixed(1)}x ile çarpılır';
   String _weaponSummary(int level) => level == 0
-      ? 'Silah sistemi kapali'
-      : 'Ates hizi ve sureklilik seviye $level';
+      ? 'Silah sistemi kapalı'
+      : 'Ateş hızı ve süreklilik seviye $level';
   String _rocketSummary(int level) => level == 0
-      ? 'Roket sistemi kapali'
-      : '20 sn roket, patlama gucu seviye $level';
+      ? 'Roket sistemi kapalı'
+      : '20 sn roket, patlama gücü seviye $level';
 
-  Map<String, (int, int)> _upgradeMetrics(_PodUpgradeState upgrades) {
-    return {
-      'Mesafe': (upgrades.speedLevel, _maxLevelFor('speed') ?? 200),
-      'Altin': (upgrades.goldLevel, _maxLevelFor('gold') ?? 5),
-      'Silah': (upgrades.weaponLevel, _maxLevelFor('weapon') ?? 10),
-      'Roket': (upgrades.rocketLevel, _maxLevelFor('rocket') ?? 5),
-    };
+  List<_FleetMetric> _upgradeMetrics(_PodUpgradeState upgrades) {
+    return [
+      _FleetMetric(
+        type: 'speed',
+        label: 'Mesafe',
+        icon: '${_PodFleetAssets.dir}/ikon_mesafe.png',
+        value: upgrades.speedLevel,
+        maxValue: _maxLevelFor('speed') ?? 200,
+        summary: _speedSummary(upgrades.speedLevel),
+      ),
+      _FleetMetric(
+        type: 'gold',
+        label: 'Altın',
+        icon: '${_PodFleetAssets.dir}/ikon_altin.png',
+        value: upgrades.goldLevel,
+        maxValue: _maxLevelFor('gold') ?? 5,
+        summary: _goldSummary(upgrades.goldLevel),
+      ),
+      _FleetMetric(
+        type: 'weapon',
+        label: 'Silah',
+        icon: '${_PodFleetAssets.dir}/ikon_silah.png',
+        value: upgrades.weaponLevel,
+        maxValue: _maxLevelFor('weapon') ?? 10,
+        summary: _weaponSummary(upgrades.weaponLevel),
+      ),
+      _FleetMetric(
+        type: 'rocket',
+        label: 'Roket',
+        icon: '${_PodFleetAssets.dir}/ikon_roket.png',
+        value: upgrades.rocketLevel,
+        maxValue: _maxLevelFor('rocket') ?? 5,
+        summary: _rocketSummary(upgrades.rocketLevel),
+      ),
+    ];
   }
+}
+
+class _PodFleetAssets {
+  static const String dir = 'assets/images/pod-fleet';
+}
+
+class _FleetMetric {
+  final String type;
+  final String label;
+  final String icon;
+  final int value;
+  final int maxValue;
+  final String summary;
+
+  const _FleetMetric({
+    required this.type,
+    required this.label,
+    required this.icon,
+    required this.value,
+    required this.maxValue,
+    required this.summary,
+  });
 }
 
 class _FleetPod {
@@ -1038,62 +849,159 @@ class _PodUpgradeState {
   }
 }
 
-class _HeaderBackButton extends StatelessWidget {
-  final VoidCallback onTap;
+/// A 9-slice frame drawn from an asset whose pixels are at reference scale:
+/// the corners are scaled by [s] so they keep the reference proportions.
+class _NineSlice extends StatelessWidget {
+  final String asset;
+  final Size imageSize;
+  final Rect centerSlice;
+  final double s;
+  final EdgeInsetsGeometry? margin;
+  final EdgeInsetsGeometry? padding;
+  final Widget child;
 
-  const _HeaderBackButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(15),
-        child: Image.asset(
-          'assets/images/icons/back-row-ic.png',
-          width: 36,
-          height: 36,
-        ),
-      ),
-    );
-  }
-}
-
-class _FleetArrowButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _FleetArrowButton({required this.icon, required this.onTap});
+  const _NineSlice({
+    required this.asset,
+    required this.imageSize,
+    required this.centerSlice,
+    required this.s,
+    required this.child,
+    this.margin,
+    this.padding,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Ink(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.black.withValues(alpha: 0.36),
-            border: Border.all(color: Colors.white12),
+    final minW = imageSize.width - centerSlice.width;
+    final minH = imageSize.height - centerSlice.height;
+    Widget content = Stack(
+      children: [
+        Positioned.fill(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final w = box.maxWidth / s;
+              final h = box.maxHeight / s;
+              // While the sheet is collapsing the box can be smaller than
+              // the frame's corners; skip the frame then.
+              if (w < minW || h < minH) return const SizedBox.shrink();
+              return OverflowBox(
+                alignment: Alignment.topLeft,
+                minWidth: 0,
+                minHeight: 0,
+                maxWidth: w,
+                maxHeight: h,
+                child: Transform.scale(
+                  scale: s,
+                  alignment: Alignment.topLeft,
+                  child: Image.asset(
+                    asset,
+                    width: w,
+                    height: h,
+                    centerSlice: centerSlice,
+                    fit: BoxFit.fill,
+                  ),
+                ),
+              );
+            },
           ),
-          child: Icon(icon, color: Colors.white),
+        ),
+        Padding(padding: padding ?? EdgeInsets.zero, child: child),
+      ],
+    );
+    if (margin != null) content = Padding(padding: margin!, child: content);
+    return content;
+  }
+}
+
+/// An image asset that acts as a button, with a small press-down scale.
+class _PressableImage extends StatefulWidget {
+  final String asset;
+  final double width;
+  final VoidCallback onTap;
+
+  const _PressableImage({
+    required this.asset,
+    required this.width,
+    required this.onTap,
+  });
+
+  @override
+  State<_PressableImage> createState() => _PressableImageState();
+}
+
+class _PressableImageState extends State<_PressableImage> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _down = true),
+      onTapCancel: () => setState(() => _down = false),
+      onTapUp: (_) => setState(() => _down = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _down ? 0.92 : 1.0,
+        duration: const Duration(milliseconds: 90),
+        child: Image.asset(widget.asset, width: widget.width),
+      ),
+    );
+  }
+}
+
+/// Green "Aktif Pod" pill. For a pod that is not active it reads
+/// "Aktif Yap" and makes the pod active when tapped.
+class _ActiveBadge extends StatelessWidget {
+  final bool active;
+  final double s;
+  final VoidCallback? onTap;
+
+  const _ActiveBadge({required this.active, required this.s, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Opacity(
+        opacity: active ? 1 : 0.92,
+        child: SizedBox(
+          width: 200 * s,
+          height: 64 * s,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: Image.asset(
+                  '${_PodFleetAssets.dir}/bos_aktif_etiketi.png',
+                  fit: BoxFit.fill,
+                ),
+              ),
+              Text(
+                active ? 'Aktif Pod' : 'Aktif Yap',
+                style: TextStyle(
+                  color: const Color(0xFFDDFFE6),
+                  fontSize: 30 * s,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _FleetStatPill extends StatelessWidget {
+/// Stat card laid out in the asset's own pixel space (256x150) and scaled
+/// to the available width.
+class _FleetStatCard extends StatelessWidget {
+  final String icon;
   final String label;
   final int value;
   final int maxValue;
 
-  const _FleetStatPill({
+  const _FleetStatCard({
+    required this.icon,
     required this.label,
     required this.value,
     required this.maxValue,
@@ -1101,58 +1009,119 @@ class _FleetStatPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 100,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: Colors.white.withValues(alpha: 0.05),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: Color(0xFF8DEBFF),
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              minHeight: 7,
-              value: maxValue == 0 ? 0 : (value / maxValue).clamp(0.0, 1.0),
-              backgroundColor: Colors.white10,
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                Color(0xFF39D2FF),
+    final fraction = maxValue == 0 ? 0.0 : (value / maxValue).clamp(0.0, 1.0);
+    return AspectRatio(
+      aspectRatio: 256 / 150,
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: SizedBox(
+          width: 256,
+          height: 150,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Image.asset(
+                  '${_PodFleetAssets.dir}/bos_istatistik_karti.png',
+                  fit: BoxFit.fill,
+                ),
               ),
-            ),
+              Positioned(
+                left: 14,
+                top: 38,
+                child: Image.asset(icon, width: 72, height: 73),
+              ),
+              Positioned(
+                left: 100,
+                right: 20,
+                top: 22,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _NeonBar(fraction: fraction, height: 16),
+                    const SizedBox(height: 10),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '$value / $maxValue',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            '$value / $maxValue',
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Progress bar drawn from the bar_zemin / bar_dolgu assets.
+class _NeonBar extends StatelessWidget {
+  final double fraction;
+  final double height;
+
+  const _NeonBar({required this.fraction, required this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final w = box.maxWidth;
+          final fill = fraction <= 0 ? 0.0 : (w * fraction).clamp(height, w);
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: Image.asset(
+                  '${_PodFleetAssets.dir}/bar_zemin.png',
+                  fit: BoxFit.fill,
+                ),
+              ),
+              if (fill > 0)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: fill,
+                  child: Image.asset(
+                    '${_PodFleetAssets.dir}/bar_dolgu.png',
+                    fit: BoxFit.fill,
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
 class _UpgradeCard extends StatelessWidget {
-  final IconData icon;
+  final String icon;
   final String title;
   final String subtitle;
   final int level;
   final int cost;
   final int? maxLevel;
+  final double s;
   final VoidCallback onTap;
 
   const _UpgradeCard({
@@ -1162,6 +1131,7 @@ class _UpgradeCard extends StatelessWidget {
     required this.level,
     required this.cost,
     required this.maxLevel,
+    required this.s,
     required this.onTap,
   });
 
@@ -1169,98 +1139,160 @@ class _UpgradeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isMaxed = maxLevel != null && level >= maxLevel!;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        color: Colors.white.withValues(alpha: 0.05),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return _NineSlice(
+      asset: '${_PodFleetAssets.dir}/bos_istatistik_karti.png',
+      imageSize: const Size(256, 150),
+      centerSlice: const Rect.fromLTRB(40, 40, 216, 110),
+      s: s,
+      padding: EdgeInsets.fromLTRB(18 * s, 18 * s, 22 * s, 18 * s),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF39D2FF).withValues(alpha: 0.14),
+          Image.asset(icon, width: 84 * s, height: 85 * s),
+          SizedBox(width: 18 * s),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$title  ·  Seviye $level${isMaxed ? ' (MAX)' : ''}',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 28 * s,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-                child: Icon(icon, color: const Color(0xFF8DEBFF), size: 18),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Seviye $level${isMaxed ? " / MAX" : ""}',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.58),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+                SizedBox(height: 6 * s),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.7),
+                    fontSize: 24 * s,
+                    height: 1.3,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            subtitle,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.76),
-              height: 1.35,
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: isMaxed ? null : onTap,
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF123A5F),
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: Colors.white10,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+          SizedBox(width: 14 * s),
+          _UpgradeButton(cost: cost, maxed: isMaxed, s: s, onTap: onTap),
+        ],
+      ),
+    );
+  }
+}
+
+class _UpgradeButton extends StatelessWidget {
+  final int cost;
+  final bool maxed;
+  final double s;
+  final VoidCallback onTap;
+
+  const _UpgradeButton({
+    required this.cost,
+    required this.maxed,
+    required this.s,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: maxed ? null : onTap,
+      child: Container(
+        constraints: BoxConstraints(minWidth: 150 * s),
+        height: 66 * s,
+        padding: EdgeInsets.symmetric(horizontal: 18 * s),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(99),
+          gradient: maxed
+              ? null
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF1E6FA8), Color(0xFF0B3A63)],
                 ),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-              child: isMaxed
-                  ? const Text(
-                      'MAX',
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text(
-                          'Yükselt  ',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        Image.asset(
-                          'assets/images/coin.png',
-                          width: 14,
-                          height: 14,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          '$cost',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ],
+          color: maxed ? Colors.white.withValues(alpha: 0.06) : null,
+          border: Border.all(
+            color: const Color(0xFF39D2FF).withValues(alpha: maxed ? 0.2 : 0.7),
+            width: 1.2,
+          ),
+          boxShadow: maxed
+              ? null
+              : [
+                  BoxShadow(
+                    color: const Color(0xFF39D2FF).withValues(alpha: 0.28),
+                    blurRadius: 14 * s,
+                  ),
+                ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: maxed
+              ? [
+                  Text(
+                    'MAX',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.6),
+                      fontSize: 26 * s,
+                      fontWeight: FontWeight.w800,
                     ),
+                  ),
+                ]
+              : [
+                  Image.asset(
+                    '${_PodFleetAssets.dir}/jeton.png',
+                    width: 36 * s,
+                    height: 37 * s,
+                  ),
+                  SizedBox(width: 8 * s),
+                  Text(
+                    '$cost',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 28 * s,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CoinPill extends StatelessWidget {
+  final double amount;
+  final double s;
+
+  const _CoinPill({required this.amount, required this.s});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(10 * s, 8 * s, 20 * s, 8 * s),
+      decoration: BoxDecoration(
+        color: const Color(0xFF061A2C).withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: const Color(0xFF39D2FF).withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            '${_PodFleetAssets.dir}/jeton.png',
+            width: 40 * s,
+            height: 41 * s,
+          ),
+          SizedBox(width: 10 * s),
+          Text(
+            _formatCompactNumber(amount),
+            style: TextStyle(
+              color: const Color(0xFFFFD166),
+              fontSize: 28 * s,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],
@@ -1269,34 +1301,100 @@ class _UpgradeCard extends StatelessWidget {
   }
 }
 
-class _CoinPill extends StatelessWidget {
-  final double amount;
+/// Gold price pill shown under a locked pod.
+class _PriceButton extends StatelessWidget {
+  final String label;
+  final double s;
+  final VoidCallback onTap;
 
-  const _CoinPill({required this.amount});
+  const _PriceButton({required this.label, required this.s, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Image.asset('assets/images/coin.png', width: 18, height: 18),
-          const SizedBox(width: 6),
-          Text(
-            _formatCompactNumber(amount),
-            style: const TextStyle(
-              color: Color(0xFFFFD166),
-              fontWeight: FontWeight.w800,
-            ),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(16 * s, 12 * s, 30 * s, 12 * s),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(99),
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF3A2A06), Color(0xFF1E1402)],
           ),
-        ],
+          border: Border.all(
+            color: const Color(0xFFFFD34D).withValues(alpha: 0.75),
+            width: 1.4,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFFC233).withValues(alpha: 0.3),
+              blurRadius: 18 * s,
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              '${_PodFleetAssets.dir}/jeton.png',
+              width: 48 * s,
+              height: 49 * s,
+            ),
+            SizedBox(width: 12 * s),
+            Text(
+              label,
+              style: TextStyle(
+                color: const Color(0xFFFFD34D),
+                fontSize: 36 * s,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// "Detayları görmek için dokun" hint with a bobbing arrow.
+class _TapHint extends StatelessWidget {
+  final Animation<double> controller;
+  final double s;
+
+  const _TapHint({required this.controller, required this.s});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final t = controller.value;
+        final fade = ((t - 0.5).abs() * 2).clamp(0.0, 1.0);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Transform.translate(
+              offset: Offset(0, (2 - t * 4) * s * 2),
+              child: Icon(
+                Icons.keyboard_arrow_up_rounded,
+                color: const Color(0xFF7FE6FF).withValues(alpha: fade * 0.8),
+                size: 54 * s,
+              ),
+            ),
+            Text(
+              'Detayları görmek için dokun',
+              style: TextStyle(
+                color: const Color(0xFF7FE6FF).withValues(alpha: 0.8),
+                fontSize: 28 * s,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
