@@ -118,7 +118,7 @@ class _CardSelectionOverlayState extends State<CardSelectionOverlay>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _buildTitle(),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 12),
                         LayoutBuilder(
                           builder: (context, constraints) {
                             // Kartlar her zaman 3'lü düzene göre boyutlanır;
@@ -173,26 +173,87 @@ class _CardSelectionOverlayState extends State<CardSelectionOverlay>
       animation: _glowCtrl,
       builder: (_, __) {
         final glow = 0.5 + (0.5 * _glowCtrl.value);
-        return Column(
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              'GUCLENME ZAMANI',
-              style: TextStyle(
-                color: Colors.cyanAccent,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 4,
-                shadows: [
-                  Shadow(
-                    color: Colors.cyanAccent.withValues(alpha: glow * 0.9),
-                    blurRadius: 18 * glow,
-                  ),
-                ],
+            Flexible(child: _titleSeparator(glow, leftSide: true)),
+            const SizedBox(width: 12),
+            ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (rect) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFE9FCFF), Color(0xFF7FE6FF)],
+              ).createShader(rect),
+              child: Text(
+                'GÜÇLENME ZAMANI',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 2.6,
+                  height: 1.1,
+                  shadows: [
+                    Shadow(
+                      color: const Color(
+                        0xFF39D2FF,
+                      ).withValues(alpha: 0.35 + glow * 0.35),
+                      blurRadius: 10 + 8 * glow,
+                    ),
+                  ],
+                ),
               ),
             ),
+            const SizedBox(width: 12),
+            Flexible(child: _titleSeparator(glow, leftSide: false)),
           ],
         );
       },
+    );
+  }
+
+  /// Başlığın iki yanındaki, kartlara doğru sönen ışıklı ayraç.
+  Widget _titleSeparator(double glow, {required bool leftSide}) {
+    const cyan = Color(0xFF6FE3FF);
+    final line = Container(
+      height: 1.4,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: leftSide ? Alignment.centerLeft : Alignment.centerRight,
+          end: leftSide ? Alignment.centerRight : Alignment.centerLeft,
+          colors: [cyan.withValues(alpha: 0), cyan.withValues(alpha: 0.85)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: cyan.withValues(alpha: 0.25 + 0.2 * glow),
+            blurRadius: 6,
+          ),
+        ],
+      ),
+    );
+    final diamond = Transform.rotate(
+      angle: 0.785398,
+      child: Container(
+        width: 5,
+        height: 5,
+        decoration: BoxDecoration(
+          color: const Color(0xFFD8F8FF),
+          boxShadow: [
+            BoxShadow(
+              color: cyan.withValues(alpha: 0.5 + 0.4 * glow),
+              blurRadius: 6 + 4 * glow,
+            ),
+          ],
+        ),
+      ),
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 72),
+      child: Row(
+        children: leftSide
+            ? [Expanded(child: line), const SizedBox(width: 6), diamond]
+            : [diamond, const SizedBox(width: 6), Expanded(child: line)],
+      ),
     );
   }
 
