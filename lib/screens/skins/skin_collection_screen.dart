@@ -197,6 +197,8 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
   static const String _assetDir = 'assets/images/skin-collection';
   static const double _designWidth = 928;
   static const int _columns = 5;
+  static const Color _bgTopColor = Color(0xFF000D1D);
+  static const Color _bgBottomColor = Color(0xFF001528);
 
   bool get _busy => _batchMode || _animatingCard != null;
 
@@ -206,14 +208,27 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
     final s = media.size.width / _designWidth;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF03111F),
+      backgroundColor: _bgTopColor,
       body: Stack(
         children: [
-          Positioned.fill(
+          // Arka plan genişliğe oturur ve güvenli alanın altına hizalanır;
+          // böylece "Tümünü Aç" butonu görseldeki yerine tam denk gelir.
+          // Üstte kalan boşluk görselin üst rengiyle dolar.
+          const Positioned.fill(child: ColoredBox(color: _bgTopColor)),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: media.padding.bottom,
+            child: const ColoredBox(color: _bgBottomColor),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: media.padding.bottom,
             child: Image.asset(
               '$_assetDir/bg.png',
-              fit: BoxFit.cover,
-              alignment: Alignment.bottomCenter,
+              fit: BoxFit.fitWidth,
               filterQuality: FilterQuality.medium,
             ),
           ),
@@ -228,8 +243,8 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
           ),
           if (skinCards.isNotEmpty)
             Positioned(
-              right: 45 * s,
-              bottom: 40 * s + media.padding.bottom,
+              right: 40 * s,
+              bottom: 66 * s + media.padding.bottom,
               child: _buildOpenAllButton(s),
             ),
           if (_animatingCard != null)
@@ -251,27 +266,16 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
     );
   }
 
-  /// Başlık: amblem, geri butonu, "Skin Koleksiyonu" yazısı ve alt çizgi.
+  /// Başlık: solda geri butonu, ortada "Skin Koleksiyonu", sağda amblem;
+  /// altında parlayan çizgi.
   Widget _buildHeader(double s) {
     return SizedBox(
-      height: 185 * s,
+      height: 160 * s,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned(
-            top: 18 * s,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Image.asset(
-                '$_assetDir/header_emblem.png',
-                width: 70 * s,
-                height: 56 * s,
-              ),
-            ),
-          ),
-          Positioned(
-            top: 78 * s,
+            top: 62 * s,
             left: 0,
             right: 0,
             child: Center(
@@ -284,7 +288,17 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
             ),
           ),
           Positioned(
-            top: 140 * s,
+            top: 56 * s,
+            right: 40 * s,
+            child: Image.asset(
+              '$_assetDir/header_emblem.png',
+              width: 70 * s,
+              height: 56 * s,
+              filterQuality: FilterQuality.medium,
+            ),
+          ),
+          Positioned(
+            top: 122 * s,
             left: 0,
             right: 0,
             child: Center(
@@ -296,7 +310,7 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
             ),
           ),
           Positioned(
-            top: 62 * s,
+            top: 34 * s,
             left: 24 * s,
             child: _PressableImage(
               asset: '$_assetDir/btn_back.png',
@@ -327,7 +341,7 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
         // Kartlar "Tümünü Aç" butonunun altında kalmasın diye boşluk.
         final bottomSpace = skinCards.isEmpty
             ? 0.0
-            : (103 + 40 + 24) * s + bottomInset;
+            : (103 + 66 + 24) * s + bottomInset;
         final filledRows = (skinCards.length / _columns).ceil();
         final viewportRows = ((constraints.maxHeight - 10 * s) / cellH).ceil();
         final rows = filledRows > viewportRows ? filledRows : viewportRows;
