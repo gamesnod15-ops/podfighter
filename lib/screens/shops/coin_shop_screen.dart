@@ -124,175 +124,171 @@ class _CoinShopScreenState extends State<CoinShopScreen> {
     if (mounted) setState(() => _isPurchasing = true);
   }
 
+  // Galaxy Market layout: every element sits at its position on the
+  // 928-wide design grid (referans/tam_ekran.png of the asset pack, where
+  // all assets are placed 1:1), scaled by one factor to the screen width.
+  static const String _gm = 'assets/images/galaxy-market';
+  static const double _gridW = 928;
+
+  /// The design's header starts 50 units down; inside the SafeArea we keep
+  /// 16 of them, so every design y is shifted up by this much.
+  static const double _yShift = 34;
+
+  static const _packages = [
+    (coins: 1000, price: '25 TRY', productId: 'coins_1000', y: 914.0),
+    (coins: 5000, price: '100 TRY', productId: 'coins_5000', y: 1032.0),
+    (coins: 10000, price: '130 TRY', productId: 'coins_10000', y: 1149.0),
+    (coins: 100000, price: '1100 TRY', productId: 'coins_100000', y: 1264.0),
+    (coins: 1000000, price: '4000 TRY', productId: 'coins_1000000', y: 1382.0),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
-      body: Container(
-        padding: EdgeInsets.all(30),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.fromARGB(255, 17, 41, 113), // daha koyu
-              Color.fromARGB(255, 23, 31, 66),
-              Color.fromARGB(255, 13, 22, 48),
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Row(
-                  children: [
-                    // Geri butonu
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(15),
-                        onTap: () {
-                          Navigator.pop(context);
-                        },
-                        child: Image.asset(
-                          'assets/images/icons/back-row-ic.png',
-                          width: 36,
-                          height: 36,
-                        ),
-                      ),
-                    ),
-
-                    Spacer(),
-                    // Başlık
-                    Text(
-                      AppLocalizations.of(context)!.coin_shop_title,
-                      style: TextStyle(
-                        fontSize: 24,
-                        color: Colors.white,
-                        letterSpacing: 4,
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 25),
-
-                // ── Sandıklar (ilk sırada) ──
-                ChestShopSection(
-                  coinSystem: widget.coinSystem,
-                  onCoinsChanged: widget.onPurchase,
-                ),
-
-                // Ayırıcı
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Divider(color: Colors.white24, thickness: 1),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Text(
-                          AppLocalizations.of(context)!.coin_shop_title,
-                          style: TextStyle(
-                            color: Colors.amber,
-                            fontSize: 13,
-                            letterSpacing: 2,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Divider(color: Colors.white24, thickness: 1),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Coin Packages
-                ListView(
-                  shrinkWrap: true,
-                  physics: NeverScrollableScrollPhysics(),
-                  children: [
-                    _buildCoinPackage(
-                      coins: 1000,
-                      price: '25 TRY',
-                      productId: 'coins_1000',
-                    ),
-                    SizedBox(height: 10),
-                    _buildCoinPackage(
-                      coins: 5000,
-                      price: '100 TRY',
-                      productId: 'coins_5000',
-                    ),
-                    SizedBox(height: 10),
-                    _buildCoinPackage(
-                      coins: 10000,
-                      price: '130 TRY',
-                      productId: 'coins_10000',
-                    ),
-                    SizedBox(height: 10),
-                    _buildCoinPackage(
-                      coins: 100000,
-                      price: '1100 TRY',
-                      productId: 'coins_100000',
-                    ),
-                    SizedBox(height: 10),
-                    _buildCoinPackage(
-                      coins: 1000000,
-                      price: '4000 TRY',
-                      productId: 'coins_1000000',
-                    ),
-                  ],
-                ),
-
-                SizedBox(height: 15),
-
-                // Text below the coin list
-                Text(
-                  AppLocalizations.of(context)!.purchases_safe,
-                  style: TextStyle(color: Colors.white70, fontSize: 16),
-                  textAlign: TextAlign.center,
-                ),
-
-                SizedBox(height: 15),
-
-                // External Coin Shop Link
-                ElevatedButton(
-                  onPressed: () {
-                    // Open external coin shop link
-                    launchUrl(
-                      Uri.parse(
-                        'https://sites.google.com/view/policy-privacy-cs/ana-sayfa',
-                      ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.amber,
-                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: Text(
-                    AppLocalizations.of(context)!.policy_privacy,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
-                    ),
-                  ),
-                ),
-                SizedBox(height: 20),
-              ],
+      backgroundColor: const Color(0xFF020814),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              '$_gm/arkaplan_temiz_uzay.png',
+              fit: BoxFit.cover,
+              alignment: Alignment.bottomCenter,
             ),
           ),
-        ),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final s = c.maxWidth / _gridW;
+                Widget at(
+                  double x,
+                  double y,
+                  double w,
+                  double h,
+                  Widget child,
+                ) => Positioned(
+                  left: x * s,
+                  top: (y - _yShift) * s,
+                  width: w * s,
+                  height: h * s,
+                  child: child,
+                );
+                Widget img(String name) =>
+                    Image.asset('$_gm/$name', fit: BoxFit.fill);
+
+                const footerY = 1508.0;
+                return SingleChildScrollView(
+                  child: SizedBox(
+                    width: c.maxWidth,
+                    height: (footerY + 150 - _yShift) * s,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        // ── Header ──
+                        at(175, 121, 566, 25, img('header_isik_cizgisi.png')),
+                        at(240, 65, 450, 47, img('header_galaxy_market.png')),
+                        at(750, 53, 149, 68, img('header_kartal.png')),
+                        at(
+                          36,
+                          50,
+                          120,
+                          76,
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => Navigator.pop(context),
+                            child: img('header_geri.png'),
+                          ),
+                        ),
+
+                        // ── Chests ──
+                        Positioned(
+                          left: 54 * s,
+                          top: (191 - _yShift) * s,
+                          width: 823 * s,
+                          child: ChestShopSection(
+                            coinSystem: widget.coinSystem,
+                            onCoinsChanged: widget.onPurchase,
+                            galaxy: true,
+                          ),
+                        ),
+
+                        // ── Coin Shop title ──
+                        at(105, 857, 240, 25, img('header_isik_cizgisi.png')),
+                        at(585, 857, 240, 25, img('header_isik_cizgisi.png')),
+                        at(363, 847, 203, 44, img('header_coin_shop.png')),
+
+                        // ── Coin packages ──
+                        for (final p in _packages)
+                          at(
+                            54,
+                            p.y,
+                            823,
+                            96,
+                            _buildCoinPackage(
+                              coins: p.coins,
+                              price: p.price,
+                              productId: p.productId,
+                            ),
+                          ),
+
+                        // ── Footer: safety note + privacy policy ──
+                        at(
+                          54,
+                          footerY,
+                          823,
+                          40,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              l.purchases_safe,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 26 * s,
+                              ),
+                            ),
+                          ),
+                        ),
+                        at(
+                          254,
+                          footerY + 52,
+                          420,
+                          48,
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => launchUrl(
+                              Uri.parse(
+                                'https://sites.google.com/view/policy-privacy-cs/ana-sayfa',
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                l.policy_privacy,
+                                style: TextStyle(
+                                  color: const Color(0xFF8FD3FF),
+                                  fontSize: 26 * s,
+                                  fontWeight: FontWeight.w600,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: const Color(0xFF8FD3FF),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
 
+  /// One coin package on the 823x96 grid of paketler_bos_paket.png.
   Widget _buildCoinPackage({
     required int coins,
     required String price,
@@ -302,47 +298,99 @@ class _CoinShopScreenState extends State<CoinShopScreen> {
     final displayPrice = product != null ? product.price : price;
     final isEnabled = !_isPurchasing;
 
-    return Container(
-      padding: EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: const Color.fromARGB(255, 0, 0, 0).withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Image.asset('assets/images/coin.png', width: 15, height: 15),
-          SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              _formatNumber(coins),
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
+    return LayoutBuilder(
+      builder: (context, c) {
+        final u = c.maxWidth / 823;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                '$_gm/paketler_bos_paket.png',
+                fit: BoxFit.fill,
               ),
             ),
-          ),
-          ElevatedButton(
-            onPressed: isEnabled
-                ? () => _startIAPPurchase(productId, coins)
-                : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.amber,
-              disabledBackgroundColor: Colors.grey.shade700,
-              foregroundColor: Colors.black,
-              disabledForegroundColor: Colors.white60,
-              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+            Positioned(
+              left: 26 * u,
+              top: 20 * u,
+              width: 58 * u,
+              height: 56 * u,
+              child: Image.asset('$_gm/ikonlar_altin_yigini.png'),
+            ),
+            Positioned(
+              left: 103 * u,
+              top: 21 * u,
+              width: 480 * u,
+              height: 50 * u,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _formatNumber(coins),
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 40 * u,
+                    fontWeight: FontWeight.w800,
+                    height: 1.0,
+                    shadows: [
+                      Shadow(
+                        color: const Color(0xA0000000),
+                        blurRadius: 4 * u,
+                        offset: Offset(0, 2 * u),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            child: Text(
-              displayPrice,
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+            Positioned(
+              left: 629 * u,
+              top: 14 * u,
+              width: 171 * u,
+              height: 66 * u,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: isEnabled
+                    ? () => _startIAPPurchase(productId, coins)
+                    : null,
+                child: Opacity(
+                  opacity: isEnabled ? 1.0 : 0.55,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(
+                        '$_gm/butonlar_fiyat_bos.png',
+                        fit: BoxFit.fill,
+                      ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          16 * u,
+                          6 * u,
+                          16 * u,
+                          10 * u,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            displayPrice,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: const Color(0xFF2A1800),
+                              fontSize: 28 * u,
+                              fontWeight: FontWeight.w900,
+                              height: 1.0,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 

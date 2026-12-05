@@ -12,7 +12,17 @@ class ChestShopSection extends StatefulWidget {
   final SpaceCoinSystem? coinSystem;
   final VoidCallback? onCoinsChanged;
 
-  const ChestShopSection({super.key, this.coinSystem, this.onCoinsChanged});
+  /// Galaxy Market look (market screen): the rows use the
+  /// assets/images/galaxy-market artwork laid out on its 823x143 grid.
+  /// The chest promo popup keeps the default look.
+  final bool galaxy;
+
+  const ChestShopSection({
+    super.key,
+    this.coinSystem,
+    this.onCoinsChanged,
+    this.galaxy = false,
+  });
 
   @override
   State<ChestShopSection> createState() => _ChestShopSectionState();
@@ -294,6 +304,7 @@ class _ChestShopSectionState extends State<ChestShopSection>
     final costText = NumberFormat.decimalPattern(
       Localizations.localeOf(context).toString(),
     ).format(_coinChestCost);
+    if (widget.galaxy) return _buildGalaxy(l, costText);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -401,6 +412,343 @@ class _ChestShopSectionState extends State<ChestShopSection>
 
   static const String _dir = 'assets/images/chests';
   static const double _rowGap = 9;
+
+  // ── Galaxy Market look ──
+
+  static const String _gm = 'assets/images/galaxy-market';
+
+  /// Gap between rows on the 823-wide row grid (design: 164 - 143).
+  static const double galaxyRowGap = 20.5;
+
+  Widget _buildGalaxy(AppLocalizations l, String costText) {
+    const darkGreen = Color(0xFF062A16);
+    const darkGold = Color(0xFF2E1A00);
+    final notEnough = _coins != null && _coins! < _coinChestCost;
+    final rows = <Widget>[
+      _GalaxyChestRow(
+        kind: 'free',
+        title: l.chest_free_title,
+        subtitle: l.chest_free_subtitle,
+        rewardText: _range(context, _freeChestMinReward, _freeChestMaxReward),
+        button: _dailyFreeClaimed
+            ? _GalaxyButton.dim(kind: 'free', label: l.chest_free_claimed)
+            : _GalaxyButton(
+                kind: 'free',
+                icon: (u) => Icon(
+                  Icons.play_arrow_rounded,
+                  color: darkGreen,
+                  size: 50 * u,
+                ),
+                label: l.chest_free_open,
+                textColor: darkGreen,
+                onTap: _openFreeChest,
+              ),
+      ),
+      _GalaxyChestRow(
+        kind: 'ad',
+        title: l.chest_ad_title,
+        subtitle: l.chest_ad_subtitle,
+        rewardText: _range(context, _adChestMinReward, _adChestMaxReward),
+        button: _dailyAdClaimed
+            ? _GalaxyButton.dim(kind: 'ad', label: l.chest_ad_claimed)
+            : _isOpeningAd
+            ? const _GalaxyButton.dim(kind: 'ad', label: '...')
+            : _GalaxyButton(
+                kind: 'ad',
+                icon: (u) =>
+                    Image.asset('$_dir/icon_video.png', height: 40 * u),
+                label: l.chest_ad_open,
+                onTap: _openAdChest,
+              ),
+      ),
+      _GalaxyChestRow(
+        kind: 'coin',
+        title: l.chest_coin_title,
+        subtitle: l.chest_coin_subtitle,
+        rewardText: _range(context, _coinChestMinReward, _coinChestMaxReward),
+        // Not enough coins: dimmed, tap still explains why.
+        button: _GalaxyButton(
+          kind: 'coin',
+          icon: (u) => Image.asset('$_dir/icon_gem.png', height: 38 * u),
+          label: l.chest_coin_open(costText),
+          dimmed: notEnough,
+          onTap: _openCoinChest,
+        ),
+      ),
+      _GalaxyChestRow(
+        kind: 'premium',
+        title: l.chest_premium_title,
+        subtitle: l.chest_premium_subtitle,
+        rewardText: _range(
+          context,
+          _premiumChestMinReward,
+          _premiumChestMaxReward,
+        ),
+        button: _isPurchasingPremium
+            ? const _GalaxyButton.dim(kind: 'premium', label: '...')
+            : !_iapReady
+            ? _GalaxyButton.dim(
+                kind: 'premium',
+                label: l.purchase_simulation_title,
+              )
+            : _GalaxyButton(
+                kind: 'premium',
+                icon: (u) =>
+                    Image.asset('$_dir/icon_crown_dark.png', height: 36 * u),
+                label: l.purchase_simulation_title,
+                textColor: darkGold,
+                onTap: _openPremiumChest,
+              ),
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, c) {
+        final u = c.maxWidth / 823;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) SizedBox(height: galaxyRowGap * u),
+              rows[i],
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One Galaxy Market chest row on the 823x143 grid of sandiklar_*_bos.png:
+/// the card art (border, glow and stripes baked in), the chest, live texts
+/// and the action button, each at its design position.
+class _GalaxyChestRow extends StatelessWidget {
+  final String kind;
+  final String title;
+  final String subtitle;
+  final String rewardText;
+  final _GalaxyButton button;
+
+  const _GalaxyChestRow({
+    required this.kind,
+    required this.title,
+    required this.subtitle,
+    required this.rewardText,
+    required this.button,
+  });
+
+  static const String _gm = 'assets/images/galaxy-market';
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final u = c.maxWidth / 823;
+        List<Shadow> shadow() => [
+          Shadow(
+            color: const Color(0xA0000000),
+            blurRadius: 4 * u,
+            offset: Offset(0, 2 * u),
+          ),
+        ];
+        Widget text(
+          String t, {
+          required double left,
+          required double centerY,
+          required double right,
+          required TextStyle style,
+        }) => Positioned(
+          left: left * u,
+          top: (centerY - 25) * u,
+          width: (right - left) * u,
+          height: 50 * u,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(t, maxLines: 1, style: style),
+          ),
+        );
+        return SizedBox(
+          height: 143 * u,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: Image.asset(
+                  '$_gm/sandiklar_${kind}_bos.png',
+                  fit: BoxFit.fill,
+                ),
+              ),
+              Positioned(
+                left: 26 * u,
+                top: 17 * u,
+                width: 161 * u,
+                height: 109 * u,
+                child: Image.asset('$_gm/ikonlar_${kind}_sandik.png'),
+              ),
+              text(
+                title,
+                left: 220,
+                centerY: 29,
+                right: 530,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 32 * u,
+                  fontWeight: FontWeight.w800,
+                  height: 1.0,
+                  shadows: shadow(),
+                ),
+              ),
+              text(
+                subtitle,
+                left: 221,
+                centerY: 69,
+                right: 530,
+                style: TextStyle(
+                  color: const Color(0xFFDBE6E0),
+                  fontSize: 24 * u,
+                  fontWeight: FontWeight.w500,
+                  height: 1.0,
+                  shadows: shadow(),
+                ),
+              ),
+              Positioned(
+                left: 216 * u,
+                top: 93 * u,
+                width: 36 * u,
+                height: 35 * u,
+                child: Image.asset('$_gm/ikonlar_tek_altin.png'),
+              ),
+              text(
+                rewardText,
+                left: 260,
+                centerY: 110,
+                right: 535,
+                style: TextStyle(
+                  color: const Color(0xFFF6EA18),
+                  fontSize: 27 * u,
+                  fontWeight: FontWeight.w800,
+                  height: 1.0,
+                  shadows: shadow(),
+                ),
+              ),
+              Positioned(
+                left: 542 * u,
+                top: 35 * u,
+                width: 258 * u,
+                height: 69 * u,
+                child: button,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Blank butonlar_*_bos.png with a live icon + label and a press animation.
+class _GalaxyButton extends StatefulWidget {
+  final String kind;
+  final Widget Function(double u)? icon;
+  final String label;
+  final Color textColor;
+  final bool dimmed;
+  final VoidCallback? onTap;
+
+  const _GalaxyButton({
+    required this.kind,
+    required this.label,
+    this.icon,
+    this.textColor = Colors.white,
+    this.dimmed = false,
+    this.onTap,
+  });
+
+  /// Claimed / waiting / unavailable: the same color, dimmed, no tap.
+  const _GalaxyButton.dim({required this.kind, required this.label})
+    : icon = null,
+      textColor = Colors.white,
+      dimmed = true,
+      onTap = null;
+
+  @override
+  State<_GalaxyButton> createState() => _GalaxyButtonState();
+}
+
+class _GalaxyButtonState extends State<_GalaxyButton> {
+  bool _pressed = false;
+
+  void _setPressed(bool v) {
+    if (widget.onTap == null || _pressed == v) return;
+    setState(() => _pressed = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final darkText = widget.textColor.computeLuminance() < 0.3;
+    return LayoutBuilder(
+      builder: (context, c) {
+        final u = c.maxWidth / 258;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          onTapDown: (_) => _setPressed(true),
+          onTapUp: (_) => _setPressed(false),
+          onTapCancel: () => _setPressed(false),
+          child: AnimatedScale(
+            scale: _pressed ? 0.94 : 1.0,
+            duration: const Duration(milliseconds: 90),
+            child: Opacity(
+              opacity: widget.dimmed ? 0.55 : 1.0,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(
+                    '${_ChestShopSectionState._gm}/butonlar_${widget.kind}_bos.png',
+                    fit: BoxFit.fill,
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(22 * u, 8 * u, 22 * u, 12 * u),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (widget.icon != null) ...[
+                            widget.icon!(u),
+                            SizedBox(width: 12 * u),
+                          ],
+                          Text(
+                            widget.label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: widget.textColor,
+                              fontSize: 30 * u,
+                              fontWeight: FontWeight.w800,
+                              height: 1.0,
+                              shadows: darkText
+                                  ? null
+                                  : [
+                                      Shadow(
+                                        color: const Color(0x90000000),
+                                        blurRadius: 3 * u,
+                                        offset: Offset(0, 1.5 * u),
+                                      ),
+                                    ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// One chest offer row: row_blank_* artwork plus a glowing stroke,
@@ -447,21 +795,19 @@ class _ChestRow extends StatelessWidget {
           height: h,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: accent.withValues(alpha: 0.95), width: 1.4),
+            border: Border.all(
+              color: accent.withValues(alpha: 0.95),
+              width: 1.4,
+            ),
             boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: 0.45),
-                blurRadius: 9,
-              ),
+              BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 9),
             ],
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(radius - 1),
             child: Stack(
               children: [
-                Positioned.fill(
-                  child: Image.asset(rowAsset, fit: BoxFit.fill),
-                ),
+                Positioned.fill(child: Image.asset(rowAsset, fit: BoxFit.fill)),
                 // Color sweep: lit from the left, darker toward the button.
                 Positioned.fill(
                   child: DecoratedBox(
