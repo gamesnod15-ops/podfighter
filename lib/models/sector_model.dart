@@ -1,12 +1,13 @@
 // === GALAKTİK SEKTÖR SİSTEMİ ===
 // Oyunun ana amacını oluşturan 6 sektörlük yolculuk tanımları.
-// Takımyıldızları level_starmap.dart'taki ile birebir eşleşir.
+// Her sektör bir gezegendir; Galaktik Yolculuk haritasında
+// assets/images/galactic-journey/planet_<index+1>.png ile çizilir.
 
 class SectorDefinition {
   final int index; // 0-5 (sıra)
-  final String name; // Türkçe sektör adı
-  final String constellationName; // Takımyıldızı adı (Türkçe)
-  final String constellationNameEn; // İngilizce (starmap ile eşleşir)
+  final String name; // Gezegen (sektör) adı
+  final String constellationName; // Gezegen türü (Türkçe), ör. "Gaz Devi"
+  final String constellationNameEn; // Gezegen türü (İngilizce)
   final String lore; // Story/atmosfer metni
   final String storyFragment; // Sektör tamamlanınca açılan hikaye parçası
   final double targetKm; // Kümülatif km hedefi (tüm runların toplamı)
@@ -33,15 +34,13 @@ class SectorDefinition {
 final List<SectorDefinition> allSectors = const [
   SectorDefinition(
     index: 0,
-    name: 'Orion Kuşağı',
-    constellationName: 'Orion',
-    constellationNameEn: 'Orion',
+    name: 'Kryos',
+    constellationName: 'Buzul Gezegeni',
+    constellationNameEn: 'Ice World',
     lore:
-        'Büyük avcı Orion\'ın bölgesini aşmalısın. '
-        'Güneş sistemin yok oldu — ilk kaçış adımın başlıyor.',
+        'Donmuş okyanuslarıyla Kryos kaçışın ilk durağı. Buz fırtınalarını aşıp yörüngeden çık.',
     storyFragment:
-        'POD sistemleri kararlı duruyor. Orion nebülasının ötesine geçtik. '
-        'Sensörler yeni bir yıldız ışığı yakaladı: Cassiopeia\'dan bir sinyal...',
+        "POD sistemleri kararlı. Kryos'un buz halkalarını geride bıraktık. Sensörler pas rengi bir gezegenden sinyal yakaladı: Ferrum...",
     targetKm: 200,
     coinReward: 500,
     givesRareSkinCard: false,
@@ -49,15 +48,13 @@ final List<SectorDefinition> allSectors = const [
   ),
   SectorDefinition(
     index: 1,
-    name: 'Büyük Ayı Kolu',
-    constellationName: 'Büyük Ayı',
-    constellationNameEn: 'Ursa Major',
+    name: 'Ferrum',
+    constellationName: 'Pas Çölü Gezegeni',
+    constellationNameEn: 'Rust Desert World',
     lore:
-        'Zeus\'un Callisto\'ya dönüştürdüğü kadının ruhunu taşıyan bu galaktik kol, '
-        'yolcuları kayalık asteroid kuşağıyla sınıyor.',
+        "Demir tozuyla kaplı Ferrum'un kum fırtınaları, yörüngedeki asteroitleri üstüne savuruyor.",
     storyFragment:
-        'Büyük Ayı\'nın gravitasyonel çekimini geride bıraktık. '
-        'POD enerji kapasitesi %63. Cassiopeia sinyali güçleniyor...',
+        "Ferrum'un toz bulutlarından çıktık. POD enerji kapasitesi %63. Mor ışıklı Vespera'dan gelen sinyal güçleniyor...",
     targetKm: 500,
     coinReward: 1200,
     givesRareSkinCard: false,
@@ -65,15 +62,13 @@ final List<SectorDefinition> allSectors = const [
   ),
   SectorDefinition(
     index: 2,
-    name: 'Cassiopeia Geçidi',
-    constellationName: 'Cassiopeia',
-    constellationNameEn: 'Cassiopeia',
+    name: 'Vespera',
+    constellationName: 'Kristal Kraterli Gezegen',
+    constellationNameEn: 'Crystal Crater World',
     lore:
-        'Kibirli Kraliçe\'nin W biçimli tahtı bu bölgeyi işaret ediyor. '
-        'Asteroid yoğunluğu maksimumda. Odaklan.',
+        'Mor kristallerle dolu kraterleriyle Vespera, asteroit yoğunluğunun en yüksek olduğu bölge.',
     storyFragment:
-        'Cassiopeia geçidini atlattık! Sinyal netleşti: güvenli bölge '
-        'Yay takımyıldızı yönünde. Ama önce Akrep\'i aşmak gerekiyor...',
+        "Vespera'nın kristal kraterlerini atlattık! Sinyal netleşti: güvenli koloni Jovara yönünde. Ama önce Thalassa'yı aşmak gerekiyor...",
     targetKm: 1000,
     coinReward: 2500,
     givesRareSkinCard: true,
@@ -81,15 +76,13 @@ final List<SectorDefinition> allSectors = const [
   ),
   SectorDefinition(
     index: 3,
-    name: 'Akrep Yolu',
-    constellationName: 'Akrep',
-    constellationNameEn: 'Scorpius',
+    name: 'Thalassa',
+    constellationName: 'Okyanus Gezegeni',
+    constellationNameEn: 'Ocean World',
     lore:
-        'Artemis\'in akrebinin kuyruğu bu koridoru patrolluyor. '
-        'Güneş sistemini yok eden güç buradan yayıldı.',
+        'Sonsuz okyanuslarla kaplı Thalassa. Güneş sistemini yok eden dalga buradan yayıldı.',
     storyFragment:
-        'Akrep Yolu\'nu geçtik. POD sistemleri hasar gördü ama dayanıklı. '
-        'Kartal Kapısı görünümde — son iki sektör kaldı.',
+        "Thalassa'yı geçtik. POD sistemleri hasar gördü ama dayanıklı. Pyron'un lav ışıltısı görünümde — son iki sektör kaldı.",
     targetKm: 2500,
     coinReward: 5000,
     givesRareSkinCard: false,
@@ -97,15 +90,13 @@ final List<SectorDefinition> allSectors = const [
   ),
   SectorDefinition(
     index: 4,
-    name: 'Kartal Kapısı',
-    constellationName: 'Kartal',
-    constellationNameEn: 'Aquila',
+    name: 'Pyron',
+    constellationName: 'Lav Gezegeni',
+    constellationNameEn: 'Lava World',
     lore:
-        'Zeus\'un kartalı bu kapıyı korur. Eğer buraya ulaştıysan, '
-        'Olympos\'un bile seni gördüğü demektir.',
+        'Yüzeyi lav nehirleriyle yarılmış Pyron. Buraya ulaştıysan galaksi seni çoktan fark etti.',
     storyFragment:
-        'Kartal Kapısı\'nı geçtik! Yay Burcu\'nun ışığı gözlerimizi dolduruyor. '
-        'Güvenli koloni sinyali maksimum güçte. Son sprint...',
+        "Pyron'un ateş kuşağını geçtik! Jovara'nın dev bulut bantları gözlerimizi dolduruyor. Güvenli koloni sinyali maksimum güçte. Son sprint...",
     targetKm: 4000,
     coinReward: 8000,
     givesRareSkinCard: true,
@@ -113,15 +104,13 @@ final List<SectorDefinition> allSectors = const [
   ),
   SectorDefinition(
     index: 5,
-    name: 'Yay\'ın Ucu',
-    constellationName: 'Yay',
-    constellationNameEn: 'Sagittarius',
+    name: 'Jovara',
+    constellationName: 'Gaz Devi',
+    constellationNameEn: 'Gas Giant',
     lore:
-        'Centaurus Chiron\'un oku daima kuzey yıldızına yönelir. '
-        'Bu senin son durağın — güvenli bölge seni bekliyor.',
+        'Galaksinin sınırındaki dev Jovara, bilinmeyen kaynaklarla dolu. Güvenli bölge seni bekliyor.',
     storyFragment:
-        'KAÇIŞ TAMAMLANDI. Yay takımyıldızının ötesindeki koloni sizi kabul etti. '
-        'Güneş sisteminin tarihi POD günlüklerinde sonsuza kadar yaşayacak.',
+        "KAÇIŞ TAMAMLANDI. Jovara'nın yörüngesindeki koloni sizi kabul etti. Güneş sisteminin tarihi POD günlüklerinde sonsuza kadar yaşayacak.",
     targetKm: 6000,
     coinReward: 15000,
     givesRareSkinCard: true,
