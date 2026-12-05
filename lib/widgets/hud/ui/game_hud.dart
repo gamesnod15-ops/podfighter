@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -493,10 +494,24 @@ class HudMoveButtonArt extends StatelessWidget {
               child: Image.asset('$_hud/round_button.png'),
             ),
           ),
+          // Soft glow behind the chevron.
+          ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(
+              sigmaX: size * 0.05,
+              sigmaY: size * 0.05,
+            ),
+            child: Image.asset(
+              dir < 0 ? '$_hud/ic_left.png' : '$_hud/ic_right.png',
+              width: size * 0.34,
+              height: size * 0.34,
+              color: accent.withValues(alpha: pressed ? 1.0 : 0.8),
+              colorBlendMode: BlendMode.srcATop,
+            ),
+          ),
           Image.asset(
             dir < 0 ? '$_hud/ic_left.png' : '$_hud/ic_right.png',
-            width: size * 0.42,
-            height: size * 0.42,
+            width: size * 0.34,
+            height: size * 0.34,
             filterQuality: FilterQuality.medium,
             color: pressed ? Colors.white.withValues(alpha: 0.35) : null,
             colorBlendMode: pressed ? BlendMode.srcATop : null,
