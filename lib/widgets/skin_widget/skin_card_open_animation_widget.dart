@@ -57,8 +57,9 @@ class _SkinCardOpenAnimationWidgetState
 
   _AnimPhase _phase = _AnimPhase.intro;
 
-  static const double _cardW = 180.0;
-  static const double _cardH = 270.0;
+  // Koleksiyon kartlarının oranı (132x168).
+  static const double _cardW = 200.0;
+  static const double _cardH = 255.0;
   static const int _cols = 3;
   static const int _rows = 4;
   static const Duration _autoOpenDelay = Duration(milliseconds: 650);
@@ -266,6 +267,7 @@ class _SkinCardOpenAnimationWidgetState
                       width: _cardW,
                       height: _cardH,
                       fit: BoxFit.fill,
+                      filterQuality: FilterQuality.medium,
                     ),
                   ),
                 ),
@@ -285,26 +287,13 @@ class _SkinCardOpenAnimationWidgetState
     return Transform(
       transform: tilt,
       alignment: Alignment.center,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.cyanAccent.withValues(alpha: 0.35),
-              blurRadius: 24,
-              spreadRadius: 6,
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Image.asset(
-            widget.cardAsset,
-            width: _cardW,
-            height: _cardH,
-            fit: BoxFit.fill,
-          ),
-        ),
+      // Kart PNG'si kendi neon parıltısını taşıdığı için ek gölge yok.
+      child: Image.asset(
+        widget.cardAsset,
+        width: _cardW,
+        height: _cardH,
+        fit: BoxFit.fill,
+        filterQuality: FilterQuality.medium,
       ),
     );
   }
@@ -466,9 +455,9 @@ class _SkinCardOpenAnimationWidgetState
             color: Colors.white,
             shadows: [
               Shadow(
-                color: const Color(0xFFFFD700).withValues(
-                  alpha: 0.5 + pulse * 0.5,
-                ),
+                color: const Color(
+                  0xFFFFD700,
+                ).withValues(alpha: 0.5 + pulse * 0.5),
                 blurRadius: 12 + pulse * 16,
               ),
               Shadow(

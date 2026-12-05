@@ -137,21 +137,6 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
     }
   }
 
-  String _cardAssetForType(String cardType) {
-    switch (cardType) {
-      case 'elementary':
-        return 'assets/images/skin/cards/card-yellow.png';
-      case 'legendary':
-        return 'assets/images/skin/cards/card-blue.png';
-      case 'supernova':
-        return 'assets/images/skin/cards/card-green.png';
-      case 'normal':
-        return 'assets/images/skin/cards/card-gray.png';
-      default:
-        return 'assets/images/skin/cards/card-gray.png';
-    }
-  }
-
   Future<void> _openAllCards() async {
     if (skinCards.isEmpty || _animatingCard != null || _batchMode) return;
 
@@ -253,7 +238,9 @@ class _SkinCollectionScreenState extends State<SkinCollectionScreen> {
                 color: Colors.black54,
                 alignment: Alignment.center,
                 child: SkinCardOpenAnimationWidget(
-                  cardAsset: _cardAssetForType(_animatingCard!.cardType),
+                  cardAsset: SkinCardWidget.assetForType(
+                    _animatingCard!.cardType,
+                  ),
                   skinName: _podSkinForCard(_animatingCard!).name,
                   skinAsset: _podSkinForCard(_animatingCard!).assetPath,
                   autoPlay: _batchMode,
