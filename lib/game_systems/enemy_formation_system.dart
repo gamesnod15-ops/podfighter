@@ -193,7 +193,7 @@ class EnemyFormationSystem {
         id: _bulletIdCounter++,
         x: e.x + (_leftWing ? -0.03 : 0.03),
         y: e.y + 0.04,
-        speed: 0.012,
+        speed: 0.0062, // slow enough to dodge
       ));
     }
   }

@@ -86,6 +86,10 @@ extension _GameScreenLifecycleExt on _GameScreenState {
       _preRun = false;
       _introStart = _vfx.time; // ship flies in from the bottom
       _holdDir = 0;
+      _firing = false;
+      _hull = _GameScreenState._hullMax;
+      _hullHitTime = -10;
+      _heals.clear();
       _currentReach = 0;
       _currentReachDouble = 0.0;
       _lastQuestReach = 0;
@@ -322,7 +326,6 @@ extension _GameScreenLifecycleExt on _GameScreenState {
       _dialogueTimer = null;
       _headerVisible = true;
 
-      _podHP = null;
 
       // Reset any end-sequence flags so things can start normally
       _isEnding = false;
@@ -417,7 +420,6 @@ extension _GameScreenLifecycleExt on _GameScreenState {
       _coins = 0;
       _currentReach = 0;
       _currentReachDouble = 0.0;
-      _podHP = null;
       _podDead = false;
       _showLevelOver = false;
       _vfx.clear();

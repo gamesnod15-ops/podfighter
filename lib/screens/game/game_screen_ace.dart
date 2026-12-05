@@ -203,6 +203,7 @@ extension _GameScreenAceExt on _GameScreenState {
     if (a.hp <= 0) {
       final c = a.pos;
       _vfx.explosion(c, scale: 1.6 + a.tier * 0.4);
+      _maybeDropHeal(c, 0.6); // aces usually leave a heal behind
       Future.delayed(const Duration(milliseconds: 140), () {
         if (mounted) _vfx.explosion(c.translate(-18, 12), scale: 0.9);
       });

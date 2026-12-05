@@ -26,6 +26,7 @@ final Paint _pickupCorePaint = Paint()..blendMode = BlendMode.plus;
 extension _GameScreenPickupExt on _GameScreenState {
   /// Colour of the pickup effect for an item's asset path.
   Color _pickupColorFor(String path) {
+    if (path == 'heal') return const Color(0xFF3DFF6E);
     if (path == 'fuel_tank') return const Color(0xFF5CFF7A);
     if (path.contains('box')) return const Color(0xFFFFD23F);
     if (path.contains('station')) return const Color(0xFFFFD23F);
@@ -53,7 +54,7 @@ extension _GameScreenPickupExt on _GameScreenState {
         _PickupMote(at, Offset(cos(a) * sp, sin(a) * sp - 3), color),
       );
     }
-    _showFloatingText(at.dx, at.dy - 20, label);
+    if (label.isNotEmpty) _showFloatingText(at.dx, at.dy - 20, label);
   }
 
   /// Moves the motes toward the ship (call once per frame).

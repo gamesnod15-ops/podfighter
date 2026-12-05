@@ -58,7 +58,7 @@ extension _GameScreenVfxExt on _GameScreenState {
   /// Centre of the player's ship in screen pixels.
   Offset _podCenter() =>
       Offset(_screenSize.width * _podPositionX + 12,
-          _screenSize.height - 114 + _introLift);
+          _screenSize.height - _podCenterUp + _introLift);
 
   /// Destroys the player's ship: hides the sprite and plays one clean
   /// explosion sequence (main blast, then two smaller follow-ups).
@@ -85,7 +85,8 @@ extension _GameScreenVfxExt on _GameScreenState {
   Offset _podNozzle() {
     if (_usesWarship) return _warshipNozzles()[1].pos;
     final s = _screenSize;
-    return Offset(s.width * _podPositionX + 12, s.height - 82 + _introLift);
+    return Offset(s.width * _podPositionX + 12,
+        s.height - _podCenterUp + 32 * _shipScale + _introLift);
   }
 
   /// The warship's three nozzle exits in screen pixels (left, main, right),
@@ -93,10 +94,10 @@ extension _GameScreenVfxExt on _GameScreenState {
   /// 300x279, drawn 76px wide centred in the 64x128 pod box).
   List<({Offset pos, double width, bool main})> _warshipNozzles() {
     final s = _screenSize;
-    const w = PodWidgetWarship.width;
-    const h = w * 279 / 300;
+    final w = PodWidgetWarship.width * _shipScale;
+    final h = w * 279 / 300;
     final cx = s.width * _podPositionX + 12;
-    final top = s.height - 114 + _introLift - h / 2;
+    final top = s.height - _podCenterUp + _introLift - h / 2;
     final roll = _podRoll;
     Offset at(double fx, double fy) {
       // rotate around the sprite centre by the pod roll

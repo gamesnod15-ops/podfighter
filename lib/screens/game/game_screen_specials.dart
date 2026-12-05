@@ -85,6 +85,7 @@ extension _GameScreenSpecialsExt on _GameScreenState {
   void _destroyRock(FallingObject obj, Random random) {
     AudioService().playSound('achievement');
     _explodeObject(obj);
+    _maybeDropHeal(_objCenterPx(obj), 0.10);
     final reward = obj.maxHitPoints > 1
         ? obj.maxHitPoints
         : 3 + random.nextInt(3);
@@ -111,6 +112,10 @@ extension _GameScreenSpecialsExt on _GameScreenState {
     e.takeDamage(dmg);
     if (!e.isAlive) {
       _spawnRockExplosion(e.x, e.y, scale: 1.15);
+      _maybeDropHeal(
+        Offset(_screenSize.width * e.x, _screenSize.height * e.y),
+        0.15,
+      );
       _setState_(() => _coins += 5);
     }
   }

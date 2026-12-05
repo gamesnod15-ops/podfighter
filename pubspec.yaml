@@ -105,6 +105,7 @@ flutter:
     - assets/images/quests/
     - assets/images/coin-shop/
     - assets/images/enemies-ace/
+    - assets/images/pickups/
     - assets/images/level-assets/enemies/
     - assets/images/level-assets/
     - assets/images/level-assets/bosses/boss-level-1/

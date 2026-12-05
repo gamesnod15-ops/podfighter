@@ -56,6 +56,7 @@ part 'game_screen_weapons.dart';
 part 'game_screen_specials.dart';
 part 'game_screen_ace.dart';
 part 'game_screen_pickup.dart';
+part 'game_screen_hull.dart';
 
 class GameScreen extends StatefulWidget {
   final DistanceGoalSystem? goalSystem;
@@ -67,7 +68,6 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
-  int? _podHP;
   double _preBossCleanupTimer = 0.0;
   bool _preBossCleanup = false;
 
@@ -83,7 +83,6 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   late AnimationController _fallingController;
   ShieldController? _shieldController;
 
-  bool _uiTouched = false;
   bool _isEnding = false;
   double _enginePower = 1.0; // 0..1, smoothed engine flame strength
   bool _engineOff = false; // pod engine off immediately at sequence start
@@ -102,6 +101,17 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   int _lastFireFrame = -100000; // ms on [_fireClock] of the last volley
   final Stopwatch _fireClock = Stopwatch()..start();
   int _holdDir = 0; // held on-screen move arrow: -1 left, 1 right, 0 none
+  bool _firing = false; // fire button held
+
+  // Hull health: the ship survives several hits; green heal pickups
+  // dropped by destroyed enemies and rocks restore it.
+  static const double _hullMax = 100;
+  // Distance (px) from the screen bottom to the bottom of the ship box;
+  // keeps the ship just above the control buttons.
+  static const double _podBottom = 64;
+  double _hull = _hullMax;
+  double _hullHitTime = -10; // vfx time of the last hull hit
+  final List<_HealPickup> _heals = [];
 
   // Energy shield visuals
   double _shieldHitTime = -10; // vfx time of the last shield hit
@@ -283,6 +293,11 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     _movementTimer = Timer.periodic(Duration(milliseconds: stepMs), (timer) {
       if (mounted) {
         _applyHeldArrow();
+        if (_firing &&
+            (_showCardSelection || _showLevelOver || _podDead || _preRun)) {
+          _firing = false; // fire button is hidden: release it
+        }
+        if (_firing) _tryFire();
         setState(() {
           _podPositionY -= 0.01 * steps; // Move upward gradually
           if (_podPositionY < -0.1) {
@@ -361,50 +376,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
       offset: _shakeOffset,
       child: Scaffold(
         body: GestureDetector(
-          // Support dragging and tap-to-move: set a target X and let the
-          // movement timer interpolate smoothly toward it.
-          onPanDown: (details) {
-            if (_showCardSelection || _showLevelOver) return;
-            if (_holdDir != 0) return; // a move arrow is held
-            if (_introActive) return; // ship is still flying in
-            if (_uiTouched) return;
-            _targetPodX = (details.localPosition.dx / screenW).clamp(
-              0.05,
-              0.95,
-            );
-            _tryFire();
-          },
-          onPanUpdate: (details) {
-            if (_showCardSelection || _showLevelOver) return;
-            if (_holdDir != 0) return; // a move arrow is held
-            if (_introActive) return; // ship is still flying in
-            if (_uiTouched) return;
-            _targetPodX = (details.localPosition.dx / screenW).clamp(
-              0.05,
-              0.95,
-            );
-            _tryFire();
-            // eğim (sağa giderken sağa yat, sola giderken sola yat)
-            _targetTilt = details.delta.dx * -0.01;
-            _targetTilt = _targetTilt.clamp(-0.5, 0.5);
-          },
-          onPanEnd: (_) {
-            _uiTouched = false;
-          },
-          onTapDown: (details) {
-            if (_showCardSelection || _showLevelOver) return;
-            if (_holdDir != 0) return; // a move arrow is held
-            if (_introActive) return; // ship is still flying in
-            if (_uiTouched) {
-              _uiTouched = false;
-              return;
-            }
-            _targetPodX = (details.localPosition.dx / screenW).clamp(
-              0.05,
-              0.95,
-            );
-            _tryFire();
-          },
+          // Movement and firing use the on-screen buttons only.
           child: Stack(
             children: [
               Positioned.fill(
@@ -440,7 +412,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                 ),
               ),
               Positioned(
-                bottom: 50 - _introLift, // flies in from below at run start
+                bottom: _GameScreenState._podBottom - _introLift, // flies in from below at run start
                 left: screenW * _podPositionX - 20,
                 child: _podDead
                     ? const SizedBox(width: 64, height: 128)
@@ -458,26 +430,35 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                                   top: 22,
                                   child: _buildMiniPodHPBar(),
                                 ),
-                                PodWidget(
-                                  positionX: _podPositionX,
-                                  roll: _podRoll,
-                                  engineOn: !_engineOff,
-                                  shieldAsset: 'assets/images/pod-shield.png',
-                                  // The shield is drawn as a live energy
-                                  // barrier in the VFX layer instead.
-                                  shieldVisible: false,
-                                  shieldScale: 1.08,
-                                  shieldOpacity: 0.9,
-                                  skinAsset: _activeSkinAsset,
-                                  warship: _activeSkinAsset == null,
+                                // Scaled to the screen width so the ship
+                                // is not too big on narrow phones; blinks
+                                // for a moment after a hull hit.
+                                Opacity(
+                                  opacity: _hullBlinkOpacity,
+                                  child: Transform.scale(
+                                    scale: _shipScale,
+                                    child: PodWidget(
+                                      positionX: _podPositionX,
+                                      roll: _podRoll,
+                                      engineOn: !_engineOff,
+                                      shieldAsset: 'assets/images/pod-shield.png',
+                                      // The shield is drawn as a live energy
+                                      // barrier in the VFX layer instead.
+                                      shieldVisible: false,
+                                      shieldScale: 1.08,
+                                      shieldOpacity: 0.9,
+                                      skinAsset: _activeSkinAsset,
+                                      warship: _activeSkinAsset == null,
+                                    ),
+                                  ),
                                 ),
                                 IgnorePointer(
                                   child: AnimatedOpacity(
                                     duration: const Duration(milliseconds: 110),
                                     opacity: _podHitFlashOpacity,
                                     child: Container(
-                                      width: 70,
-                                      height: 70,
+                                      width: 70 * _shipScale,
+                                      height: 70 * _shipScale,
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
                                         gradient: RadialGradient(
@@ -557,6 +538,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   ),
                 );
               }),
+              // Green heal pickups (restore hull health).
+              ..._buildHealPickups(),
               // Bullets are drawn by the VFX layer (glowing plasma bolts).
               // === ROCKETS ===
               ..._rockets.map((rocket) {
@@ -873,13 +856,24 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                 ),
               // === HUD — always on top of all game objects ===
               // === ROCKET HUD (bottom-right) ===
-              // === MOVE ARROWS (bottom-left / bottom-right) ===
+              // === CONTROLS: move left/right (bottom-left), fire (bottom-right) ===
               if (!_preRun &&
                   !_showLevelOver &&
                   !_showCardSelection &&
                   !_podDead) ...[
-                Positioned(left: screenW * 0.1, bottom: 48, child: _buildMoveArrow(-1)),
-                Positioned(right: screenW * 0.1, bottom: 48, child: _buildMoveArrow(1)),
+                Positioned(
+                  left: 10,
+                  bottom: 18,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildMoveArrow(-1),
+                      const SizedBox(width: 6),
+                      _buildMoveArrow(1),
+                    ],
+                  ),
+                ),
+                Positioned(right: 16, bottom: 18, child: _buildFireButton()),
               ],
               if (_rocketLevel >= 1 && !_showLevelOver && !_preRun)
                 Positioned(
@@ -934,7 +928,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                     ignoring: !_headerVisible,
                     child: Listener(
                       behavior: HitTestBehavior.translucent,
-                      onPointerDown: (_) => _uiTouched = true,
+                      onPointerDown: (_) {},
                       child: Container(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -978,6 +972,16 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                                   fuelPercent: _fuelPercent,
                                   shieldController: _shieldController,
                                 ),
+                              ),
+                            if (!_showLevelOver)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  15,
+                                  6,
+                                  15,
+                                  0,
+                                ),
+                                child: _buildHullBar(),
                               ),
                             // Seçilmiş tüm kartlar (aktif + pasif)
                             Builder(

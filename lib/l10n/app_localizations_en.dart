@@ -409,7 +409,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get level_tutorial_description =>
-      'Avoid dangerous rocks — they end your run. You can watch the \"No Danger Rock\" ad before starting to remove them for this run.';
+      'Avoid dangerous rocks — each hit costs hull health, and the run ends when it runs out. Grab the green plus to repair. You can watch the \"No Danger Rock\" ad before starting to remove them for this run.';
 
   @override
   String get got_it => 'GOT IT!';

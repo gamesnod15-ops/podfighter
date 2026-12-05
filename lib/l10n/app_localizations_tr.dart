@@ -408,7 +408,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get level_tutorial_description =>
-      'Tehlikeli kayalardan kaçının — bunlar ilerleyişi sonlandırır. Başlamadan önce bu ilerleyiş için \"No Danger Rock\" reklamını izleyerek onları kaldırabilirsiniz.';
+      'Tehlikeli kayalardan kaçının — çarpınca geminin canı azalır, can bitince ilerleyiş sona erer. Yeşil artıyı toplayarak canı doldurabilirsiniz. Başlamadan önce bu ilerleyiş için \"No Danger Rock\" reklamını izleyerek onları kaldırabilirsiniz.';
 
   @override
   String get got_it => 'ANLADIM!';

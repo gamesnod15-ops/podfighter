@@ -17,7 +17,6 @@ extension _GameScreenGameLoopExt on _GameScreenState {
     final random = Random();
     bool endNow = false;
     // Ekran genişliğini bir kez al — collision hesabı için gerekli
-    final screenW = MediaQuery.of(context).size.width;
     // Her frame veya km artışında eventleri kontrol et
     if (!bossActive) {
       for (var object in _fallingObjects) {
@@ -48,24 +47,25 @@ extension _GameScreenGameLoopExt on _GameScreenState {
             : path.endsWith('rock.png') || path.endsWith('gray-rock.png')
             ? 50.0
             : 44.0;
-        final double objCenterX = object.xPosition + (objW / 2.0) / screenW;
-        final double podCenterX = _podPositionX + 12.0 / screenW;
-        final double xThreshold =
-            ((objW / 2.0) + 20.0) /
-            screenW; // yarı genişlikler toplamı (pod gövdesi ~40px → yarısı 20)
+        // Center-to-center box test against the (screen-scaled) ship.
+        // Collectibles get a little extra reach so they are easy to grab.
+        final objC = _objCenterPx(object);
+        final podC = _podCenter();
+        final double objH = objW * _objAspect(path);
+        final double extra = isDanger ? 0.0 : 10.0;
+        final double reachX = objW * 0.42 + _shipWidth * 0.40 + extra;
+        final double reachY = objH * 0.42 + _shipWidth * 0.38 + extra;
 
         if (!_podDead &&
             !_endSequenceStarted &&
-            object.yPosition > 0.78 &&
-            (objCenterX - podCenterX).abs() < xThreshold) {
+            (objC.dx - podC.dx).abs() < reachX &&
+            (objC.dy - podC.dy).abs() < reachY) {
           if (isDanger) {
-            // Kalkan varsa hasarı kalkan canından düş ve nesneyi sıfırla
-            // (oyunu bitirme). Kalkan tek çarpmada değil, canı bitince kırılır.
+            // Kalkan varsa hasarı kalkan canından, yoksa gövde canından düş
+            // ve nesneyi sıfırla. Gemi ancak gövde canı bitince patlar.
             final isStation = path.contains('station');
-            if (_shieldTakeHit(
-              isStation ? 50 : 34,
-              _objCenterPx(object),
-            )) {
+            if (_shieldTakeHit(isStation ? 50 : 34, objC) ||
+                _hullHit(isStation ? 40 : 25, objC)) {
               // Nesne kalkana çarptığı yerde patlar, sonra sıfırlanır.
               _explodeObject(object, scale: 1.1);
               object.yPosition = -0.2;
@@ -326,6 +326,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
               // Rock fully destroyed!
               AudioService().playSound('achievement');
               _explodeObject(obj);
+              _maybeDropHeal(_objCenterPx(obj), 0.10);
               _shakeScreen(3.0);
               // Award coins: 3-5 for normal, or maxHitPoints for HP rocks
               int rockCoinReward = 0;
@@ -458,6 +459,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
               if (dx * dx + dy * dy <= blastRadius * blastRadius) {
                 // Kaya yok edildi
                 _explodeObject(obj, scale: 0.8);
+                _maybeDropHeal(_objCenterPx(obj), 0.10);
                 try {
                   final media = MediaQuery.of(context).size;
                   // Roket hasarını göster
@@ -520,6 +522,10 @@ extension _GameScreenGameLoopExt on _GameScreenState {
                 if (dx * dx + dy * dy <= br * br) {
                   e.takeDamage(e.hp);
                   _spawnRockExplosion(e.x, e.y, scale: 1.0);
+                  _maybeDropHeal(
+                    Offset(_screenSize.width * e.x, _screenSize.height * e.y),
+                    0.15,
+                  );
                   _setState_(() => _coins += 5);
                 }
               }
@@ -613,10 +619,11 @@ extension _GameScreenGameLoopExt on _GameScreenState {
         } else {
           final screenW = MediaQuery.of(context).size.width;
           // Pod ile çarpışma kontrolü
+          final podC = _podCenter();
           final hits = _enemyFormation!.checkPodCollision(
-            podCenterX: _podPositionX,
-            podCenterY: 0.88, // pod ekranın alt kısmında sabit
-            podNormalizedRadius: 32.0 / screenW,
+            podCenterX: podC.dx / screenW,
+            podCenterY: podC.dy / _screenSize.height,
+            podNormalizedRadius: (_shipWidth * 0.45 + 12) / screenW,
           );
           if (hits.isNotEmpty && !endNow) {
             for (final h in hits) {
@@ -624,10 +631,10 @@ extension _GameScreenGameLoopExt on _GameScreenState {
               _spawnRockExplosion(h.x, h.y, scale: 1.2);
             }
             final h0 = hits.first;
-            final blocked = _shieldTakeHit(
-              60.0 * hits.length,
-              Offset(_screenSize.width * h0.x, _screenSize.height * h0.y),
-            );
+            final hitPx =
+                Offset(_screenSize.width * h0.x, _screenSize.height * h0.y);
+            final blocked = _shieldTakeHit(60.0 * hits.length, hitPx) ||
+                _hullHit(40.0 * hits.length, hitPx);
             if (blocked) {
               _triggerPodHitFlash();
             } else {
@@ -664,6 +671,10 @@ extension _GameScreenGameLoopExt on _GameScreenState {
               );
               if (!hit.isAlive) {
                 _spawnRockExplosion(hit.x, hit.y, scale: 1.15);
+                _maybeDropHeal(
+                  Offset(_screenSize.width * hit.x, _screenSize.height * hit.y),
+                  0.15,
+                );
                 _shakeScreen(2.5);
                 _setState_(() {
                   _coins += 5;
@@ -694,7 +705,8 @@ extension _GameScreenGameLoopExt on _GameScreenState {
               final d = p - c;
               final touching = shieldUp
                   ? d.distance < rad
-                  : d.dx.abs() < _shipWidth * 0.34 && d.dy.abs() < 30;
+                  : d.dx.abs() < _shipWidth * 0.34 &&
+                        d.dy.abs() < _shipWidth * 0.4;
               if (touching) hitIds.add(eb.id);
             }
             if (hitIds.isNotEmpty) {
@@ -710,7 +722,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
                   _screenSize.width * eb.x,
                   _screenSize.height * eb.y,
                 );
-                if (!_shieldTakeHit(25, p)) {
+                if (!_shieldTakeHit(25, p) && !_hullHit(15, p)) {
                   shipHit = true;
                   break;
                 }
@@ -733,6 +745,7 @@ extension _GameScreenGameLoopExt on _GameScreenState {
     _updateRingBombs(random);
     _updateAce(random);
     _updatePickupMotes();
+    _updateHeals(random);
     _updateFlameBeam(random);
 
     if (endNow) {

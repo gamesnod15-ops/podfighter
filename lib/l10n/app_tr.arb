@@ -150,7 +150,7 @@
       "watch_ads_triple": "İzle 3x Kazan",
       "dangerous_rock": "Tehlikeli Kaya",
       "collectible": "Toplanabilir",
-      "level_tutorial_description": "Tehlikeli kayalardan kaçının — bunlar ilerleyişi sonlandırır. Başlamadan önce bu ilerleyiş için \"No Danger Rock\" reklamını izleyerek onları kaldırabilirsiniz.",
+      "level_tutorial_description": "Tehlikeli kayalardan kaçının — çarpınca geminin canı azalır, can bitince ilerleyiş sona erer. Yeşil artıyı toplayarak canı doldurabilirsiniz. Başlamadan önce bu ilerleyiş için \"No Danger Rock\" reklamını izleyerek onları kaldırabilirsiniz.",
       "got_it": "ANLADIM!",
       "dangerous_rocks_removed_web": "Tehlikeli kayalar kaldırıldı (web yedek)",
       "dangerous_rocks_removed": "Bu ilerleyiş için tehlikeli kayalar kaldırıldı!",

@@ -1,13 +1,20 @@
 part of 'game_screen.dart';
 
 extension _GameScreenBossExt on _GameScreenState {
+  /// Small hull bar over the ship, shown while the header (with the big
+  /// hull bar) is hidden, e.g. during the boss fight.
   Widget _buildMiniPodHPBar() {
-    if (_podHP == null || _bossPhase == BossPhase.inactive) {
+    if (_headerVisible || _preRun || _showLevelOver) {
       return const SizedBox.shrink();
     }
-
+    final frac = (_hull / _GameScreenState._hullMax).clamp(0.0, 1.0);
+    final color = frac > 0.5
+        ? const Color(0xFF3DFF6E)
+        : frac > 0.25
+        ? const Color(0xFFFFC43B)
+        : const Color(0xFFFF3B3B);
     return Container(
-      width: 56,
+      width: 52,
       height: 6,
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.55),
@@ -17,11 +24,14 @@ extension _GameScreenBossExt on _GameScreenState {
       child: Align(
         alignment: Alignment.centerLeft,
         child: FractionallySizedBox(
-          widthFactor: (_podHP! / 50).clamp(0.0, 1.0),
+          widthFactor: frac,
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
-              color: const Color(0xFF74F2FF),
+              color: color,
+              boxShadow: [
+                BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 4),
+              ],
             ),
           ),
         ),
@@ -161,9 +171,7 @@ extension _GameScreenBossExt on _GameScreenState {
           _bossPhase = BossPhase.fighting;
           _bossAttackTimer = 0;
           _bossHP = _bossMaxHP; // Boss savaşına girerken HP sıfırla (5000)
-          _setState_(() {
-            _podHP = 50; // Sadece boss savaşında 50 HP
-          });
+          _setState_(() {});
           // Savaş animasyonu normalden yavaş (120ms, giriş 80ms yerine)
           _bossAnimTimer?.cancel();
           _bossAnimTimer = Timer.periodic(const Duration(milliseconds: 120), (
@@ -323,13 +331,14 @@ extension _GameScreenBossExt on _GameScreenState {
   }
 
   void _updateBossProjectiles() {
-    final screenW = MediaQuery.of(context).size.width;
     final toRemove = <BossProjectile>[];
     bool podWasHit = false;
 
     for (final proj in _bossProjectiles) {
-      proj.x += proj.dx;
-      proj.y += proj.dy;
+      // Boss shots travel at 60% of their launch speed so they can be
+      // dodged.
+      proj.x += proj.dx * 0.6;
+      proj.y += proj.dy * 0.6;
 
       // Ekran dışına çıktıysa sil
       if (proj.y > 1.1 || proj.x < -0.1 || proj.x > 1.1) {
@@ -338,9 +347,6 @@ extension _GameScreenBossExt on _GameScreenState {
       }
 
       // Pod / kalkan ile çarpışma kontrolü
-      final double projCenterX = proj.x;
-      final double podCenterX = _podPositionX + 12.0 / screenW;
-      final double xThresh = 35.0 / screenW;
       final projPx = Offset(
         _screenSize.width * proj.x,
         _screenSize.height * proj.y,
@@ -348,31 +354,26 @@ extension _GameScreenBossExt on _GameScreenState {
       final bool shieldUp = _shieldController?.isAvailable ?? false;
       final bool touching = shieldUp
           ? (projPx - _podCenter()).distance < _shieldRadius
-          : proj.y > 0.78 && (projCenterX - podCenterX).abs() < xThresh;
+          : (projPx - _podCenter()).distance < _shipWidth * 0.45 + 10;
 
       if (touching) {
         toRemove.add(proj);
         podWasHit = true;
-        // Kalkan varsa hasarı kalkan canından düş
+        // Kalkan varsa hasarı kalkan canından düş, yoksa gövde canından.
         final double shieldDmg = proj.type == 'bomb'
             ? 34
             : proj.type == 'missile'
             ? 25
             : 15;
-        if (_shieldTakeHit(shieldDmg, projPx)) {
-          // kalkan darbeyi aldı
-        } else {
-          // Kalkan yoksa pod HP'yi azalt
-          if (_podHP != null && _podHP! > 0) {
-            _setState_(() {
-              _podHP = (_podHP! - 1).clamp(0, 50);
-              if (_podHP == 0 && !_endSequenceStarted) {
-                _handlePodDeath();
-              }
-            });
-          } else {
-            if (!_endSequenceStarted) _handlePodDeath();
-          }
+        final double hullDmg = proj.type == 'bomb'
+            ? 20
+            : proj.type == 'missile'
+            ? 15
+            : 10;
+        if (!_shieldTakeHit(shieldDmg, projPx) &&
+            !_hullHit(hullDmg, projPx) &&
+            !_endSequenceStarted) {
+          _handlePodDeath();
         }
       }
     }

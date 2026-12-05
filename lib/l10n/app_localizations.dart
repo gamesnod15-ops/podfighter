@@ -809,7 +809,7 @@ abstract class AppLocalizations {
   /// No description provided for @level_tutorial_description.
   ///
   /// In en, this message translates to:
-  /// **'Avoid dangerous rocks — they end your run. You can watch the \"No Danger Rock\" ad before starting to remove them for this run.'**
+  /// **'Avoid dangerous rocks — each hit costs hull health, and the run ends when it runs out. Grab the green plus to repair. You can watch the \"No Danger Rock\" ad before starting to remove them for this run.'**
   String get level_tutorial_description;
 
   /// No description provided for @got_it.

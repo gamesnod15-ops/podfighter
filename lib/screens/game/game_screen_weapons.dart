@@ -61,7 +61,8 @@ extension _GameScreenWeaponsExt on _GameScreenState {
   // ── Ship geometry ──────────────────────────────────────────────────────
 
   /// On-screen width of the player's ship sprite.
-  double get _shipWidth => _usesWarship ? PodWidgetWarship.width : 56.0;
+  double get _shipWidth =>
+      (_usesWarship ? PodWidgetWarship.width : 56.0) * _shipScale;
 
   /// Radius of the energy shield bubble around the ship.
   double get _shieldRadius => _shipWidth * 0.7;
@@ -128,7 +129,7 @@ extension _GameScreenWeaponsExt on _GameScreenState {
     final H = _screenSize.height;
     final sw = _shipWidth;
     final cx = W * _podPositionX + 12;
-    final cy = H - 114 + _introLift;
+    final cy = H - _podCenterUp + _introLift;
     double nx(double px) => px / W;
     double ny(double py) => py / H;
 
@@ -469,7 +470,6 @@ extension _GameScreenWeaponsExt on _GameScreenState {
     if (_introActive) return;
     _targetPodX = (_podPositionX + _holdDir * 0.08).clamp(0.05, 0.95);
     _targetTilt = -_holdDir * 0.22;
-    _tryFire();
   }
 
   Widget _buildMoveArrow(int dir) {
@@ -478,7 +478,6 @@ extension _GameScreenWeaponsExt on _GameScreenState {
     return Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: (_) {
-        _uiTouched = true;
         _setState_(() => _holdDir = dir);
       },
       onPointerUp: (_) {
