@@ -110,6 +110,7 @@ flutter:
     - assets/images/galactic-journey/
     - assets/images/enemies-ace/
     - assets/images/pickups/
+    - assets/images/game-hud/
     - assets/images/level-assets/enemies/
     - assets/images/level-assets/
     - assets/images/level-assets/bosses/boss-level-1/

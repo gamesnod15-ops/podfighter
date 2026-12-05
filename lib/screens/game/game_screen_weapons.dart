@@ -472,9 +472,8 @@ extension _GameScreenWeaponsExt on _GameScreenState {
     _targetTilt = -_holdDir * 0.22;
   }
 
-  Widget _buildMoveArrow(int dir) {
+  Widget _buildMoveArrow(int dir, double size) {
     final pressed = _holdDir == dir;
-    const accent = Color(0xFF39D8FF);
     return Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: (_) {
@@ -489,23 +488,7 @@ extension _GameScreenWeaponsExt on _GameScreenState {
       child: AnimatedScale(
         duration: const Duration(milliseconds: 90),
         scale: pressed ? 0.88 : 1.0,
-        // No backdrop: just a bright, glowing light-blue chevron.
-        child: SizedBox(
-          width: 70,
-          height: 70,
-          child: Center(
-            child: Icon(
-              dir < 0 ? Icons.arrow_back_ios_new_rounded : Icons.arrow_forward_ios_rounded,
-              size: 50,
-              color: Color.lerp(accent, Colors.white, pressed ? 0.55 : 0.25)!
-                  .withValues(alpha: pressed ? 1.0 : 0.9),
-              shadows: [
-                Shadow(color: accent, blurRadius: pressed ? 22 : 14),
-                Shadow(color: accent.withValues(alpha: 0.8), blurRadius: 6),
-              ],
-            ),
-          ),
-        ),
+        child: HudMoveButtonArt(size: size, dir: dir, pressed: pressed),
       ),
     );
   }

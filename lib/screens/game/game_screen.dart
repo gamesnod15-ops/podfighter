@@ -19,7 +19,7 @@ import 'package:pod_fighter/widgets/game/enemy_formation_layer.dart';
 import 'package:pod_fighter/widgets/effects/background/space_background.dart';
 import 'package:pod_fighter/widgets/effects/vfx/vfx_system.dart';
 import 'package:pod_fighter/widgets/effects/vfx/vfx_textures.dart';
-import 'package:pod_fighter/widgets/hud/ui/level_header.dart';
+import 'package:pod_fighter/widgets/hud/ui/game_hud.dart';
 import 'package:pod_fighter/widgets/dialogs/level_over.dart';
 import 'package:pod_fighter/models/game_models.dart';
 import 'package:pod_fighter/models/bullet.dart';
@@ -41,7 +41,6 @@ import 'package:pod_fighter/widgets/hud/ui/tasks_widget.dart';
 import 'package:pod_fighter/widgets/dialogs/no_danger_rock_ad.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:pod_fighter/widgets/effects/effects_api.dart';
-import 'package:pod_fighter/widgets/hud/ui/fuel_bar.dart';
 import 'package:pod_fighter/models/power_card_definitions.dart';
 import 'package:pod_fighter/widgets/dialogs/card_selection_overlay.dart';
 import 'package:pod_fighter/models/floating_text.dart';
@@ -371,6 +370,13 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     _screenSize = screenSize;
     final screenW = screenSize.width;
     final screenH = screenSize.height;
+    // HUD layout (941-wide design grid, see game_hud.dart).
+    final hudS = hudScale(screenW);
+    final hudTop = max(MediaQuery.of(context).viewPadding.top, 8.0) + 8;
+    final ctrlSize = (screenW * 0.17).clamp(60.0, 84.0);
+    final tasksSize = (screenW * 0.13).clamp(50.0, 68.0);
+    final rocketSize = (screenW * 0.155).clamp(60.0, 90.0);
+    final midY = screenH * 0.45;
 
     return Transform.translate(
       offset: _shakeOffset,
@@ -862,57 +868,33 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   !_showCardSelection &&
                   !_podDead) ...[
                 Positioned(
-                  left: 10,
+                  left: 12,
                   bottom: 18,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildMoveArrow(-1),
-                      const SizedBox(width: 6),
-                      _buildMoveArrow(1),
+                      _buildMoveArrow(-1, ctrlSize),
+                      SizedBox(width: ctrlSize * 0.14),
+                      _buildMoveArrow(1, ctrlSize),
                     ],
                   ),
                 ),
-                Positioned(right: 16, bottom: 18, child: _buildFireButton()),
+                Positioned(
+                  right: 14,
+                  bottom: 18 - ctrlSize * 0.05,
+                  child: _buildFireButton(ctrlSize * 1.1),
+                ),
               ],
               if (_rocketLevel >= 1 && !_showLevelOver && !_preRun)
                 Positioned(
-                  top: screenH * 0.5 - 18,
-                  right: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.deepOrangeAccent.withValues(alpha: 0.6),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Image.asset(
-                          'assets/images/level-assets/missile.png',
-                          width: 24,
-                          height: 24,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${((1200 - (_rocketFrameCount % 1200)) / 60).ceil()}s',
-                          style: const TextStyle(
-                            color: Colors.deepOrangeAccent,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            shadows: [
-                              Shadow(blurRadius: 4, color: Colors.black),
-                            ],
-                          ),
-                        ),
-                      ],
+                  top: midY - rocketSize / 2,
+                  right: 12,
+                  child: IgnorePointer(
+                    child: RocketCooldownHud(
+                      size: rocketSize,
+                      secondsLeft:
+                          ((1200 - (_rocketFrameCount % 1200)) / 60).ceil(),
+                      progress: (_rocketFrameCount % 1200) / 1200,
                     ),
                   ),
                 ),
@@ -935,8 +917,8 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              const Color(0xFF000C1A).withValues(alpha: 0.94),
-                              const Color(0xFF001030).withValues(alpha: 0.58),
+                              const Color(0xFF000C1A).withValues(alpha: 0.6),
+                              const Color(0xFF001030).withValues(alpha: 0.28),
                               Colors.transparent,
                             ],
                             stops: const [0.0, 0.72, 1.0],
@@ -946,43 +928,27 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            LevelHeader(
-                              coins: _coins,
-                              reach: _currentReach,
-                              coinKey: _coinTargetKey,
-                              shieldController: _shieldController,
-                              onExit: () {
-                                _clearGameState();
-                                Navigator.pushReplacementNamed(
-                                  context,
-                                  '/menu',
-                                );
-                              },
+                            SizedBox(height: hudTop),
+                            Center(
+                              child: GameTopHud(
+                                scale: hudS,
+                                coins: _coins,
+                                reach: _currentReach,
+                                coinKey: _coinTargetKey,
+                                showBars: !_showLevelOver,
+                                fuelFrac: _fuelPercent,
+                                healthFrac: (_hull / _hullMax).clamp(0.0, 1.0),
+                                healthFlash: _vfx.time - _hullHitTime >= 0 &&
+                                    _vfx.time - _hullHitTime < 0.3,
+                                onSettings: () {
+                                  _clearGameState();
+                                  Navigator.pushReplacementNamed(
+                                    context,
+                                    '/menu',
+                                  );
+                                },
+                              ),
                             ),
-                            if (!_showLevelOver)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  15,
-                                  0,
-                                  15,
-                                  0,
-                                ),
-                                child: FuelBar(
-                                  horizontal: true,
-                                  fuelPercent: _fuelPercent,
-                                  shieldController: _shieldController,
-                                ),
-                              ),
-                            if (!_showLevelOver)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  15,
-                                  6,
-                                  15,
-                                  0,
-                                ),
-                                child: _buildHullBar(),
-                              ),
                             // Seçilmiş tüm kartlar (aktif + pasif)
                             Builder(
                               builder: (_) {
@@ -1029,12 +995,12 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
               // === GÖREVLER BUTONU (orta-sol) ===
               if (!_showLevelOver)
                 Positioned(
-                  left: 8,
-                  top: screenH * 0.5 - 36,
+                  left: 14,
+                  top: midY - tasksSize / 2,
                   child: TasksWidget(
                     refreshTrigger: _taskRefresh,
                     currentReach: _currentReach,
-                    buttonSize: 40,
+                    buttonSize: tasksSize,
                     onModalOpened: _pauseForTaskModal,
                     onModalClosed: _resumeAfterTaskModal,
                   ),

@@ -17,7 +17,6 @@ class _HealPickup {
 }
 
 const String _healAsset = 'assets/images/pickups/health_plus.png';
-const Color _healGreen = Color(0xFF3DFF6E);
 
 extension _GameScreenHullExt on _GameScreenState {
   // ── Ship size and place ────────────────────────────────────────────────
@@ -115,70 +114,10 @@ extension _GameScreenHullExt on _GameScreenState {
     ];
   }
 
-  // ── HUD ────────────────────────────────────────────────────────────────
-
-  /// Hull health bar under the fuel bar: green plus icon + bar.
-  Widget _buildHullBar() {
-    final frac = (_hull / _GameScreenState._hullMax).clamp(0.0, 1.0);
-    final color = frac > 0.5
-        ? _healGreen
-        : frac > 0.25
-        ? const Color(0xFFFFC43B)
-        : const Color(0xFFFF3B3B);
-    final hitAge = _vfx.time - _hullHitTime;
-    final flash = hitAge >= 0 && hitAge < 0.3;
-    return Row(
-      children: [
-        Image.asset(_healAsset, width: 20, height: 20),
-        const SizedBox(width: 4),
-        Expanded(
-          child: Container(
-            height: 10,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(
-                color: flash ? Colors.white : color.withValues(alpha: 0.8),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.25),
-                  blurRadius: 6,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: frac,
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color.lerp(color, Colors.white, 0.45)!,
-                        color,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   // ── Fire button ────────────────────────────────────────────────────────
 
   /// Hold-to-fire button (bottom-right).
-  Widget _buildFireButton() {
-    const red = Color(0xFFFF3B3B);
+  Widget _buildFireButton(double size) {
     final pressed = _firing;
     void set(bool v) {
       if (_firing == v) return;
@@ -194,57 +133,8 @@ extension _GameScreenHullExt on _GameScreenState {
       child: AnimatedScale(
         duration: const Duration(milliseconds: 90),
         scale: pressed ? 0.9 : 1.0,
-        child: Container(
-          width: 76,
-          height: 76,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(
-              colors: [
-                red.withValues(alpha: pressed ? 0.75 : 0.5),
-                const Color(0xFF7A0A14).withValues(alpha: 0.55),
-              ],
-            ),
-            border: Border.all(
-              color: Color.lerp(red, Colors.white, pressed ? 0.6 : 0.3)!,
-              width: 2.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: red.withValues(alpha: pressed ? 0.8 : 0.5),
-                blurRadius: pressed ? 22 : 14,
-              ),
-            ],
-          ),
-          child: const CustomPaint(painter: _ReticlePainter()),
-        ),
+        child: HudFireButtonArt(size: size, pressed: pressed),
       ),
     );
   }
-}
-
-/// Crosshair drawn on the fire button.
-class _ReticlePainter extends CustomPainter {
-  const _ReticlePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.shortestSide * 0.24;
-    final p = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
-      ..strokeCap = StrokeCap.round;
-    canvas.drawCircle(c, r, p);
-    for (int i = 0; i < 4; i++) {
-      final a = i * pi / 2;
-      final d = Offset(cos(a), sin(a));
-      canvas.drawLine(c + d * (r - 5), c + d * (r + 8), p);
-    }
-    canvas.drawCircle(c, 3, p..style = PaintingStyle.fill);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

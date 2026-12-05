@@ -116,83 +116,77 @@ class _TasksWidgetState extends State<TasksWidget>
     if (visibleQuests.isEmpty) return const SizedBox.shrink();
 
     final hasCompleted = visibleQuests.any((q) => q.isCompleted(_progress));
-    final glowColor = hasCompleted ? Colors.greenAccent : Colors.cyanAccent;
     final sz = widget.buttonSize;
+    // tasks_button.png: circle art inside 12..245 of 256.
+    final img = sz * 256 / 233;
+    final off = -sz * 12 / 233;
+    final badge = sz * 0.42;
 
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => _showPanel(context, visibleQuests),
       child: AnimatedBuilder(
         animation: _pulseCtrl,
         builder: (_, __) {
           final pulse = _pulseCtrl.value;
-          return Container(
+          return SizedBox(
             width: sz,
-            height: sz * 1.8,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: const [
-                  Color(0xFF001525),
-                  Color(0xFF002A4A),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.horizontal(
-                right: Radius.circular(14),
-              ),
-              border: Border.all(
-                color: glowColor.withValues(
-                  alpha: hasCompleted ? 0.45 + pulse * 0.35 : 0.25 + pulse * 0.2,
-                ),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: glowColor.withValues(
-                    alpha: hasCompleted ? 0.12 + pulse * 0.2 : 0.06 + pulse * 0.1,
-                  ),
-                  blurRadius: 10 + pulse * 10,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
+            height: sz,
             child: Stack(
+              clipBehavior: Clip.none,
               children: [
-                Center(
-                  child: Icon(
-                    Icons.satellite_alt,
-                    color: glowColor.withValues(
-                      alpha: hasCompleted ? 0.9 + pulse * 0.1 : 0.8,
-                    ),
-                    size: sz * 0.45,
-                  ),
-                ),
-                Positioned(
-                  top: 5,
-                  right: 5,
-                  child: Container(
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: glowColor,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: glowColor.withValues(alpha: 0.5),
-                          blurRadius: 6,
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Text(
-                        '${visibleQuests.length}',
-                        style: const TextStyle(
-                          color: Colors.black,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                        ),
+                // Green pulse when a task is ready to claim.
+                if (hasCompleted)
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.greenAccent.withValues(
+                              alpha: 0.25 + pulse * 0.35,
+                            ),
+                            blurRadius: 10 + pulse * 10,
+                            spreadRadius: 1,
+                          ),
+                        ],
                       ),
                     ),
+                  ),
+                Positioned(
+                  left: off,
+                  top: off,
+                  width: img,
+                  height: img,
+                  child: Image.asset('assets/images/game-hud/tasks_button.png'),
+                ),
+                Positioned(
+                  right: -badge * 0.28,
+                  top: -badge * 0.22,
+                  width: badge,
+                  height: badge,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Image.asset(
+                        'assets/images/game-hud/tasks_badge.png',
+                        width: badge * 96 / 87,
+                        height: badge * 96 / 87,
+                        color: hasCompleted ? Colors.greenAccent : null,
+                        colorBlendMode: hasCompleted
+                            ? BlendMode.modulate
+                            : null,
+                      ),
+                      Text(
+                        '${visibleQuests.length}',
+                        style: TextStyle(
+                          color: const Color(0xFF04202E),
+                          fontSize: badge * 0.62,
+                          fontWeight: FontWeight.w800,
+                          height: 1.0,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -347,14 +341,18 @@ class _HoloPanelDialogState extends State<_HoloPanelDialog>
                                 width: 22,
                                 height: 22,
                                 decoration: BoxDecoration(
-                                  color: Colors.cyanAccent.withValues(alpha: 0.15),
+                                  color: Colors.cyanAccent.withValues(
+                                    alpha: 0.15,
+                                  ),
                                   shape: BoxShape.circle,
                                 ),
                                 child: Center(
                                   child: Text(
                                     '${widget.visibleQuests.length}',
                                     style: TextStyle(
-                                      color: Colors.cyanAccent.withValues(alpha: 0.7),
+                                      color: Colors.cyanAccent.withValues(
+                                        alpha: 0.7,
+                                      ),
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -373,13 +371,20 @@ class _HoloPanelDialogState extends State<_HoloPanelDialog>
                               for (int g = 0; g < groupKeys.length; g++) ...[
                                 if (g > 0)
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 4),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 4,
+                                    ),
                                     child: Container(
                                       height: 1,
-                                      color: Colors.cyanAccent.withValues(alpha: 0.1),
+                                      color: Colors.cyanAccent.withValues(
+                                        alpha: 0.1,
+                                      ),
                                     ),
                                   ),
-                                _buildGroupHeader(groupKeys[g], groups[groupKeys[g]]!),
+                                _buildGroupHeader(
+                                  groupKeys[g],
+                                  groups[groupKeys[g]]!,
+                                ),
                                 ...groups[groupKeys[g]]!.map(_buildQuestCard),
                               ],
                             ],
@@ -397,10 +402,7 @@ class _HoloPanelDialogState extends State<_HoloPanelDialog>
     );
   }
 
-  Widget _buildGroupHeader(
-    String title,
-    List<QuestDefinition> quests,
-  ) {
+  Widget _buildGroupHeader(String title, List<QuestDefinition> quests) {
     IconData icon;
     switch (title) {
       case 'KM GÖREVLERİ':
@@ -415,7 +417,9 @@ class _HoloPanelDialogState extends State<_HoloPanelDialog>
       default:
         icon = Icons.flag;
     }
-    final completedHere = quests.where((q) => q.isCompleted(widget.progress)).length;
+    final completedHere = quests
+        .where((q) => q.isCompleted(widget.progress))
+        .length;
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: Row(
