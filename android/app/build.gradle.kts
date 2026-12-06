@@ -72,3 +72,15 @@ dependencies {
     // Play Games Services v2 (bulut kaydı); games_services eklentisiyle aynı sürüm.
     implementation("com.google.android.gms:play-services-games-v2:21.0.0")
 }
+
+// Google Play "16 KB cihazlarda kilitlenebilir" uyarısı: shared_preferences'ın
+// getirdiği androidx.datastore 1.2.0 içindeki libdatastore_shared_counter.so
+// eski NDK (r20) ile derlenmiş. 1.3.0 NDK r27 ile derlenmiş sürümü kullanıyor.
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "androidx.datastore") {
+            useVersion("1.3.0")
+            because("16 KB sayfa boyutu uyumluluğu (Play Console uyarısı)")
+        }
+    }
+}
