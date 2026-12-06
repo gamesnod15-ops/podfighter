@@ -55,6 +55,7 @@ dependencies:
   flutter_riverpod: ^3.3.1
 
   vector_math: any
+  games_services: ^5.0.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

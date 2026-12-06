@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:pod_fighter/services/cloud_save_service.dart';
 
 /// Returns true if the current platform supports in-app purchases.
 bool get _iapSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
@@ -87,6 +88,8 @@ class IAPService {
         case PurchaseStatus.restored:
           onPurchaseSuccess?.call(purchase);
           await _iap.completePurchase(purchase);
+          // Satın alınan altın bulut kaydına da yazılsın.
+          CloudSaveService.instance.saveSoon();
           break;
         case PurchaseStatus.error:
           onPurchaseError?.call(purchase.error?.message ?? 'Purchase failed');

@@ -14,6 +14,7 @@ import 'screens/shops/upgrade_shop_screen.dart';
 import 'screens/shops/coin_shop_screen.dart';
 import 'models/game_models.dart';
 import 'services/storage_service.dart';
+import 'services/cloud_save_service.dart';
 import 'screens/game/game_screen.dart';
 import 'screens/profile/pod_fleet_screen.dart';
 import 'screens/quests/sector_journey_screen.dart';
@@ -26,6 +27,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kIsWeb) await MobileAds.instance.initialize();
+  // Play Games bulut kaydı: oyun verisi okunmadan önce senkronize edilir.
+  // Oyun silinip yüklendiyse bakiye, yükseltmeler ve ilerleme buradan döner.
+  await CloudSaveService.instance.initAndSync();
   // Grant daily free shield once per day on app start
   try {
     final granted = await StorageService.isShieldGrantedToday();

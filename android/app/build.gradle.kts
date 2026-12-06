@@ -69,4 +69,6 @@ flutter {
 // Module dependencies
 dependencies {
     implementation("com.google.android.gms:play-services-ads:21.0.0")
+    // Play Games Services v2 (bulut kaydı); games_services eklentisiyle aynı sürüm.
+    implementation("com.google.android.gms:play-services-games-v2:21.0.0")
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Google Play Console > Play Games Services > Yapılandırma ekranındaki
+         "Proje kimliği" (sadece rakamlardan oluşan uygulama kimliği).
+         0 kaldığı sürece bulut kaydı kapalıdır, oyun normal çalışır. -->
+    <string name="game_services_project_id" translatable="false">319910992189</string>
+</resources>
