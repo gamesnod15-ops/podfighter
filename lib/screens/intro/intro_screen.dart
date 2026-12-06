@@ -1,5 +1,12 @@
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
+/// Açılıştaki NodGames logo ekranı.
+///
+/// Logo karanlıktan büyüyerek gelir, arkasında turuncu bir parıltı belirir,
+/// üzerinden bir ışık geçer ve ekran kararak splash'e geçilir. Süre 3 sn.
 class IntroScreen extends StatefulWidget {
   final VoidCallback? onIntroComplete;
   const IntroScreen({super.key, this.onIntroComplete});
@@ -10,62 +17,87 @@ class IntroScreen extends StatefulWidget {
 
 class _IntroScreenState extends State<IntroScreen>
     with TickerProviderStateMixin {
-  late AnimationController _controller;
-  late AnimationController _glowController;
-  late Animation<double> _fadeAnimation;
-  late Animation<double> _scaleAnimation;
-  late Animation<double> _glowAnimation;
+  static const _totalDuration = Duration(milliseconds: 3000);
+  static const _logoAsset = 'assets/images/intro/nodgames_logo.png';
+  static const _orange = Color(0xFFFF8A1E);
+
+  late final AnimationController _controller;
+  late final AnimationController _glowController;
+
+  late final Animation<double> _fadeIn;
+  late final Animation<double> _scale;
+  late final Animation<double> _blur;
+  late final Animation<double> _sweep;
+  late final Animation<double> _fadeOut;
+  late final Animation<double> _glowPulse;
+
+  bool _finished = false;
 
   @override
   void initState() {
     super.initState();
 
-    // Ana animasyon controller
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 2000),
-      vsync: this,
-    );
-
-    // Glow animasyon controller
+    _controller = AnimationController(duration: _totalDuration, vsync: this);
     _glowController = AnimationController(
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 1400),
       vsync: this,
     );
 
-    // Fade animasyonu
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+    // 0.00–0.30: karanlıktan belirme ve büyüme (hafif bulanıklıktan netleşme)
+    _fadeIn = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.25, curve: Curves.easeOut),
+    );
+    _scale = Tween<double>(begin: 0.72, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.0, 0.5, curve: Curves.easeIn),
+        curve: const Interval(0.0, 0.35, curve: Curves.easeOutBack),
       ),
     );
-
-    // Scale animasyonu
-    _scaleAnimation = Tween<double>(begin: 0.5, end: 1.0).animate(
+    _blur = Tween<double>(begin: 10.0, end: 0.0).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.0, 0.7, curve: Curves.elasticOut),
+        curve: const Interval(0.0, 0.3, curve: Curves.easeOut),
       ),
     );
-
-    // Glow pulse animasyonu
-    _glowAnimation = Tween<double>(begin: 0.3, end: 1.0).animate(
-      CurvedAnimation(parent: _glowController, curve: Curves.easeInOut),
+    // 0.38–0.70: logonun üzerinden ışık geçişi
+    _sweep = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.38, 0.70, curve: Curves.easeInOut),
+    );
+    // 0.88–1.00: ekran kararır
+    _fadeOut = Tween<double>(begin: 1.0, end: 0.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.88, 1.0, curve: Curves.easeIn),
+      ),
+    );
+    _glowPulse = CurvedAnimation(
+      parent: _glowController,
+      curve: Curves.easeInOut,
     );
 
-    // Animasyonları başlat
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed) _complete();
+    });
     _controller.forward();
     _glowController.repeat(reverse: true);
+  }
 
-    // 3 saniye sonra splash'e geç
-    Future.delayed(const Duration(seconds: 3), () {
-      if (!mounted) return;
-      if (widget.onIntroComplete != null) {
-        widget.onIntroComplete!();
-      } else {
-        Navigator.of(context).pushReplacementNamed('/story_intro');
-      }
-    });
+  void _complete() {
+    if (_finished || !mounted) return;
+    _finished = true;
+    if (widget.onIntroComplete != null) {
+      widget.onIntroComplete!();
+    } else {
+      Navigator.of(context).pushReplacementNamed('/story_intro');
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    precacheImage(const AssetImage(_logoAsset), context);
   }
 
   @override
@@ -77,66 +109,92 @@ class _IntroScreenState extends State<IntroScreen>
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final logoWidth = math.min(size.width * 0.82, 460.0);
+
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Colors.black, Color(0xFF0A0E27), Color(0xFF1A1A2E)],
-          ),
-        ),
-        child: Center(
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_controller, _glowController]),
-            builder: (context, child) {
-              return Opacity(
-                opacity: _fadeAnimation.value,
-                child: Transform.scale(
-                  scale: _scaleAnimation.value,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Glow effect
-                      Container(
-                        width: 300,
-                        height: 300,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.blue.withValues(
-                                alpha: 0.3 * _glowAnimation.value,
-                              ),
-                              blurRadius: 100 * _glowAnimation.value,
-                              spreadRadius: 50 * _glowAnimation.value,
-                            ),
-                          ],
-                        ),
-                      ),
-                      // Ana logo
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Logo image
-                          Image.asset(
-                            'assets/images/logo.png',
-                            width: 250,
-                            height: 250,
-                            fit: BoxFit.contain,
-                          ),
-                        ],
-                      ),
-                    ],
+      backgroundColor: Colors.black,
+      body: AnimatedBuilder(
+        animation: Listenable.merge([_controller, _glowController]),
+        builder: (context, _) {
+          final appear = _fadeIn.value;
+          final glow = appear * (0.55 + 0.45 * _glowPulse.value);
+
+          return Opacity(
+            opacity: _fadeOut.value,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Logonun arkasındaki sıcak turuncu ışık
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      radius: 0.75,
+                      colors: [
+                        _orange.withValues(alpha: 0.28 * glow),
+                        const Color(0xFF2A1200).withValues(alpha: 0.35 * glow),
+                        Colors.black,
+                      ],
+                      stops: const [0.0, 0.45, 1.0],
+                    ),
                   ),
                 ),
-              );
-            },
-          ),
-        ),
+                Center(
+                  child: Opacity(
+                    opacity: appear,
+                    child: Transform.scale(
+                      scale: _scale.value,
+                      child: _buildLogo(logoWidth),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
+  }
+
+  Widget _buildLogo(double width) {
+    Widget logo = Image.asset(
+      _logoAsset,
+      width: width,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+    );
+
+    // Işık geçişi: sadece logonun dolu piksellerine parlak bir şerit çizer.
+    final t = _sweep.value;
+    if (t > 0.0 && t < 1.0) {
+      final center = -0.4 + 1.8 * t;
+      logo = ShaderMask(
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (rect) => LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.transparent,
+            Colors.white.withValues(alpha: 0.55),
+            Colors.transparent,
+          ],
+          stops: [
+            (center - 0.12).clamp(0.0, 1.0),
+            center.clamp(0.0, 1.0),
+            (center + 0.12).clamp(0.0, 1.0),
+          ],
+        ).createShader(rect),
+        child: logo,
+      );
+    }
+
+    final blur = _blur.value;
+    if (blur > 0.05) {
+      logo = ImageFiltered(
+        imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: logo,
+      );
+    }
+    return logo;
   }
 }

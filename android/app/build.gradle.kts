@@ -71,6 +71,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-ads:21.0.0")
     // Play Games Services v2 (bulut kaydı); games_services eklentisiyle aynı sürüm.
     implementation("com.google.android.gms:play-services-games-v2:21.0.0")
+    // WindowCompat.enableEdgeToEdge (zaten eklentilerle gelen 1.17.0 sürümü).
+    implementation("androidx.core:core-ktx:1.17.0")
 }
 
 // Google Play "16 KB cihazlarda kilitlenebilir" uyarısı: shared_preferences'ın

@@ -1,6 +1,7 @@
 package com.nodgames.controlsurvive
 
 import android.os.Bundle
+import androidx.core.view.WindowCompat
 import com.google.android.gms.games.PlayGamesSdk
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -12,6 +13,9 @@ class MainActivity : FlutterActivity() {
     private var playGamesReady = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Android 15+ (SDK 35) uçtan uca ekran; eski sürümlerde de aynı
+        // davranış. Flutter tarafı SafeArea/ekler ile yerleşimi zaten yönetir.
+        WindowCompat.enableEdgeToEdge(window)
         val projectId = getString(R.string.game_services_project_id).trim()
         if (projectId.isNotEmpty() && projectId != "0") {
             try {

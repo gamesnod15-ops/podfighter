@@ -6,7 +6,4 @@
 # project and adjusting the proguardFiles directive in build.gradle.kts.
 
 # Add any rules specific to your app here.
--keep class * {
-    *;
-}
 -dontwarn **
